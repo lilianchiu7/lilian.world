@@ -105,6 +105,11 @@
     box-shadow:4px 4px 0 var(--cream);transition:box-shadow .12s,transform .12s}
   .go:hover{box-shadow:1px 1px 0 var(--cream);transform:translate(3px,3px)}
 
+  .res{position:relative;margin:0 16px 10px;border:1.5px solid var(--ink);overflow:hidden;
+    background:var(--creamSoft);aspect-ratio:560/316}
+  .res video,.res img{display:block;width:100%;height:100%;object-fit:cover}
+  .res .rt{position:absolute;left:8px;top:8px;font-family:var(--mono);font-size:10px;
+    background:rgba(255,255,255,.88);color:var(--ink);padding:3px 7px}
   .box{margin:0 16px 18px;border:1.5px solid var(--ink);overflow:hidden;background:#fff}
   .bb{display:flex;align-items:center;justify-content:space-between;gap:10px;
     padding:9px 12px;border-bottom:1.5px solid var(--ink);background:var(--creamSoft)}
@@ -301,14 +306,17 @@
 
     <p class="ob" data-l="en"><b>1 · blender previs.</b> paste this into Claude. it builds the grey-box scene in Blender. render it as a video.</p>
     <p class="ob" data-l="zh"><b>1 · Blender 预演。</b>粘给 Claude,它会在 Blender 里搭好灰模场景。导出成视频。</p>
+    <div class="res"><video data-src="r1-previs.mp4" poster="r1-previs.jpg" muted loop playsinline preload="none"></video><span class="rt" data-l="en">what it makes</span><span class="rt" data-l="zh">生成结果</span></div>
     <div class="box"><div class="bb"><span class="bn">claude → blender</span><button class="cp" data-c="p1" data-ev="dt-copy-blender"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1">Build a grey-box previs in Blender for a 30-second one-take shot: a dart flies straight down a London street at chest height and the camera chases right behind it. On its line it pops a girl&#x27;s balloon, flies through a passing bus, a ring of fire, a passing cab and a market stall, pops a balloon cluster and lands in a bullseye. 1920x1080, 24fps.</pre></div>
 
     <p class="ob" data-l="en"><b>2 · first frame.</b> paste this into Seedream.</p>
     <p class="ob" data-l="zh"><b>2 · 首帧。</b>粘进 Seedream。</p>
+    <div class="res"><img src="r2-frame.jpg" alt="first frame" loading="lazy" width="640" height="361"><span class="rt" data-l="en">what it makes</span><span class="rt" data-l="zh">生成结果</span></div>
     <div class="box"><div class="bb"><span class="bn">seedream · first frame</span><button class="cp" data-c="p2" data-ev="dt-copy-frame"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p2">Photoreal live-action film still with cinematic colour design. A straight Notting Hill street in London on a bright, sunny December morning: pale blue sky, soft low winter sunshine, crisp clear air, a few tiny snowflakes glinting. Real pastel-painted terraced houses in soft pink, powder blue, butter yellow and mint, white columns, black railings, glossy front doors with big fir wreaths and red velvet ribbons, potted Christmas trees with warm lights on the steps, a red post box, a flower stall with red and white winter blooms, warm fairy lights strung across the street, a red double-decker bus crossing a junction far ahead. The camera is low behind a young woman who stands in the middle of the street. Only the back of her head (glossy dark brown hair in a low ponytail with a burgundy silk ribbon) and her right shoulder in a tailored forest-green wool coat are visible, tucked into the bottom-left corner, filling only about one quarter of the frame; the rest of the frame is the long bright street ahead. Her right hand is raised beside her ear holding a real steel-tip dart like a darts player about to throw. Seen from behind her, the dart&#x27;s red flights are the end closest to the camera, and its shiny silver needle point aims away from us, straight down the street toward the far end. Locals dressed well in colour-coordinated real winter outfits, each in their own style: a man in a camel overcoat and cream roll-neck, a woman in a cherry-red coat with a navy scarf, a student in a mustard puffer and denim, an older gentleman in a tweed jacket and flat cap. Far down the street a little girl in a yellow raincoat holds a red balloon to her lips. Natural, not oversaturated, airy and uncluttered, open space down the middle of the street. Shot on a real cinema camera, 35mm, shallow depth of field, real skin and fabric texture, fine grain. Not overcast, not grey, not gloomy, no CGI look, no plastic look, no glow.</pre></div>
 
     <p class="ob" data-l="en"><b>3 · video.</b> in Seedance 2.5 on Higgsfield, add the previs as @Video1 and the first frame as the start image. set it to 30 seconds, paste this, hit generate.</p>
     <p class="ob" data-l="zh"><b>3 · 视频。</b>在 Higgsfield 的 Seedance 2.5 里,预演视频放 @Video1,首帧放起始图。时长选 30 秒,粘进这段,点 generate。</p>
+    <div class="res"><video data-src="r3-video.mp4" poster="r3-video.jpg" muted loop playsinline preload="none"></video><span class="rt" data-l="en">what it makes</span><span class="rt" data-l="zh">生成结果</span></div>
     <div class="box"><div class="bb"><span class="bn">seedance 2.5 · video</span><button class="cp" data-c="p3" data-ev="dt-copy-video"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p3">MOTION REFERENCE
 
 @Video1 is a rough grey-box previs of this exact shot. Follow its camera path, timing, speed changes and the positions of every object exactly: the throw, the girl&#x27;s balloon, the bus rolling past with a window on the line, the fire ring, the cab rolling past, the market stall, the balloon cluster and the target. Use @Video1 only for motion, timing and layout. Do not copy its look: its flat colours, simple shapes and cylinders are placeholders, and the small grey dart with red fins in @Video1 is only a stand-in for the real dart. The final image is photoreal live-action footage of a real London street.
@@ -615,6 +623,18 @@ const hit = n => { try { if (window.umami) window.umami.track(n); } catch (e) {}
     else { fallback(t); done(); }
     hit(b.dataset.ev);
   }));
+})();
+
+/* ───── 结果视频:滚到附近才加载,离开就暂停 ───── */
+(() => {
+  const vs = document.querySelectorAll('.res video[data-src]');
+  if (!('IntersectionObserver' in window)) { vs.forEach(v => { v.src = v.dataset.src; v.play().catch(()=>{}); }); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const v = e.target;
+    if (e.isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(()=>{}); }
+    else if (v.src) v.pause();
+  }), { rootMargin: '200px 0px' });
+  vs.forEach(v => io.observe(v));
 })();
 </script>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="08f79d3c-0332-46a7-a521-bf9a4cdc69e4"></script>
