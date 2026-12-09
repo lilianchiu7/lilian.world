@@ -238,6 +238,13 @@
   .dl:hover{box-shadow:1px 1px 0 var(--cream);transform:translate(2px,2px)}
   .dl i{font-style:normal;font-family:var(--mono);font-size:10.5px;color:var(--amber)}
   @media(min-width:640px){ .room iframe{height:660px} }
+  .ref{margin:0 16px 18px;display:flex;gap:12px;align-items:flex-end}
+  .ref figure{flex:none;width:46%;max-width:220px;position:relative;border:1.5px solid var(--ink);
+    box-shadow:3px 3px 0 var(--cream);overflow:hidden;background:var(--creamSoft)}
+  .ref img{display:block;width:100%;height:auto}
+  .ref .rt{position:absolute;left:6px;top:6px;font-family:var(--mono);font-size:10px;
+    background:rgba(255,255,255,.88);color:var(--ink);padding:3px 7px}
+  .ref p{font-size:12.5px;line-height:1.5;color:var(--t3);padding-bottom:2px}
 </style>
 </head>
 <body>
@@ -310,6 +317,7 @@
       <div><i>2</i><span>在 Higgsfield 打开 Happy Wan,原片当视频传上去,再放一张你想去的地方的照片当参考图。我用的是重庆山上的露天烤肉。</span></div>
       <div><i>3</i><span>粘进 prompt。把秒数换成你片子里打响指的时间,场景换成你想要的。1080p,点 generate。</span></div>
     </div></div>
+    <div class="ref"><figure><img src="ref.jpg" alt="reference image: hillside barbecue in Chongqing" loading="lazy" width="480" height="322"><span class="rt" data-l="en">my reference image</span><span class="rt" data-l="zh">我用的参考图</span></figure><p data-l="en">a hillside barbecue in Chongqing. the prompt says "like the reference image", so the barbecue scene is built from this.</p><p data-l="zh">重庆山上的露天烤肉。prompt 里写了「like the reference image」,烤肉那一场就是照这张做的。</p></div>
     <div class="res"><video data-src="result.mp4" poster="result.jpg" muted loop playsinline preload="none"></video><span class="rt" data-l="en">what it makes</span><span class="rt" data-l="zh">生成结果</span></div>
     <div class="box"><div class="bb"><span class="bn">happy wan · video edit</span><button class="cp" data-c="p1" data-ev="wn-copy-prompt"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1">Edit this video. Keep the woman exactly as she is: same face, same hair, same black t-shirt, same expressions, same lip movements and same hand gestures, frame by frame. She stays seated at her table, camera framing unchanged unless noted. Photoreal, shot on 35mm film, natural film grain, real skin texture, motivated practical light, restrained cinematic color in the style of Hoyte van Hoytema. No CGI look, no animation, no plastic skin, no painterly or oily texture, no music, no captions or written words anywhere in the picture.
 
