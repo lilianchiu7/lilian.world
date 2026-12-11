@@ -124,7 +124,7 @@
   /* ───── 12-11 她要的:我喂给 Happy Wan 的起始素材,按上传顺序,编号对上 prompt 里的 image N ───── */
   .refs{margin:0 16px 18px}
   .rh{font-family:var(--mono);font-size:10.5px;color:var(--amber);margin-bottom:8px}
-  .rg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .rg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   @media (min-width:480px){.rg{grid-template-columns:repeat(4,minmax(0,1fr))}}
   .rg figure{margin:0;min-width:0}
   .rg .ri{position:relative;aspect-ratio:3/4;border:1.5px solid var(--ink);background:var(--creamSoft);overflow:hidden}
@@ -329,20 +329,11 @@
       <div><i>2</i><span>在 Higgsfield 打开 Happy Wan,按这个顺序传上去,这样编号就和 prompt 里的「image 1」「image 4」对得上。</span></div>
       <div><i>3</i><span>粘进 prompt。把房间、那件东西、动物和故事换成你自己的。1080p,点 generate。</span></div>
     </div></div>
-    <div class="refs"><div class="rh"><span data-l="en">what I gave Happy Wan, in upload order</span><span data-l="zh">我喂给 Happy Wan 的素材,按上传顺序</span></div><div class="rg">
+    <div class="refs"><div class="rh"><span data-l="en">what I gave Happy Wan</span><span data-l="zh">我喂给 Happy Wan 的素材</span></div><div class="rg">
       <figure><div class="ri"><img src="refs/1.jpg" alt="image 1: the room" loading="lazy"><span class="rn">1</span></div><figcaption><span data-l="en">image 1 · the room</span><span data-l="zh">image 1 · 房间</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/2.jpg" alt="image 2: the room" loading="lazy"><span class="rn">2</span></div><figcaption><span data-l="en">image 2 · the room</span><span data-l="zh">image 2 · 房间</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/3.jpg" alt="image 3: the room" loading="lazy"><span class="rn">3</span></div><figcaption><span data-l="en">image 3 · the room</span><span data-l="zh">image 3 · 房间</span></figcaption></figure>
       <figure><div class="ri"><img src="refs/4.jpg" alt="image 4: the object: a 3D printer" loading="lazy"><span class="rn">4</span></div><figcaption><span data-l="en">image 4 · the object: a 3D printer</span><span data-l="zh">image 4 · 房间里的东西:3D 打印机</span></figcaption></figure>
       <figure><div class="ri"><img src="refs/5.jpg" alt="image 5: me" loading="lazy"><span class="rn">5</span></div><figcaption><span data-l="en">image 5 · me</span><span data-l="zh">image 5 · 我本人</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/6.jpg" alt="image 6: me" loading="lazy"><span class="rn">6</span></div><figcaption><span data-l="en">image 6 · me</span><span data-l="zh">image 6 · 我本人</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/7.jpg" alt="image 7: me" loading="lazy"><span class="rn">7</span></div><figcaption><span data-l="en">image 7 · me</span><span data-l="zh">image 7 · 我本人</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/8.jpg" alt="image 8: me" loading="lazy"><span class="rn">8</span></div><figcaption><span data-l="en">image 8 · me</span><span data-l="zh">image 8 · 我本人</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/9.jpg" alt="image 9: me" loading="lazy"><span class="rn">9</span></div><figcaption><span data-l="en">image 9 · me</span><span data-l="zh">image 9 · 我本人</span></figcaption></figure>
       <figure><div class="ri"><img src="refs/10.jpg" alt="image 10: my outfit" loading="lazy"><span class="rn">10</span></div><figcaption><span data-l="en">image 10 · my outfit</span><span data-l="zh">image 10 · 我的衣服</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/11.jpg" alt="image 11: the animal" loading="lazy"><span class="rn">11</span></div><figcaption><span data-l="en">image 11 · the animal</span><span data-l="zh">image 11 · 动物</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/12.jpg" alt="image 12: the world outside" loading="lazy"><span class="rn">12</span></div><figcaption><span data-l="en">image 12 · the world outside</span><span data-l="zh">image 12 · 窗外的世界</span></figcaption></figure>
-      <figure><div class="ri"><img src="refs/v1.jpg" alt="video 1: a 33 second clip of me" loading="lazy"><span class="rn">v1</span></div><figcaption><span data-l="en">video 1 · a 33 s clip of me</span><span data-l="zh">video 1 · 我的一段 33 秒视频</span></figcaption></figure>
     </div></div>
     <div class="box"><div class="bb"><span class="bn">happy wan · the cat</span><button class="cp" data-c="p1" data-ev="ct-copy-prompt"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1">A 45-second vertical short film, one continuous story where every moment causes the next. Directed like a world-class feature-film director: every shot composed like a movie frame, motivated camera moves, low-angle hero shots, rack focus, slow motion on the biggest moments, shallow depth of field, anamorphic flares. Live-action 35mm look, real physics and weight. Bright natural daylight through sheer white curtains, crisp sun stripes on the floor, soft and airy, rich color.
 References: images 1 to 3 are one artist studio (pastel pink table on a faded red rug, white shelves of paint jars, soft landscape canvases, hanging mirror balls, tall windows with sheer curtains, a rose pink sofa). Image 4 is the warm-white 3D printer on the table at her right. Images 5 to 9 and video 1 are the real woman: use them only for her face, long dark wavy hair and slim build, ignoring their rooms, clothes and sound. Image 10 is her outfit throughout: pale pink tank top, wide dark brown trousers, pink and white striped shirt tied at her hips. Image 11 is the white kitten, the only animal in the film (no other animals or animal toys); pure white with a soft pink blush on its cheeks from the very start. Image 12 is the world outside.
