@@ -115,9 +115,9 @@ if (document.body) { keepWall(); new MutationObserver(keepWall).observe(document
 // ---------- warming the next switch ----------
 // The other pages, their own scripts, and the sound files they will ask for. A page that has been opened in this session
 // leaves the exact list of sound files it fetched (nie-snd:<page>); one that hasn't yet is guessed from its sound list.
-const MODS = { index: ['main'], xmas: ['xmas'], water: ['water'], peanut: ['peanut', 'peanut_beads'], bread: ['bread', 'souffle_sounds'], workshop: ['workshop', 'shelf'] };
+const MODS = { butter: ['main'], xmas: ['xmas'], water: ['water'], peanut: ['peanut', 'peanut_beads'], bread: ['bread', 'souffle_sounds'], workshop: ['workshop', 'shelf'] };
 const SHARED = ['nav', 'entrance', 'chrome', 'stage', 'rooms'];
-const MANIFEST = { index: ['sounds.json'], xmas: ['xmas_sounds.json'], bread: ['bread_sounds.json'], workshop: ['workshop_sounds.json', 'fill_sounds.json', 'bread_sounds.json'] };
+const MANIFEST = { butter: ['sounds.json'], xmas: ['xmas_sounds.json'], bread: ['bread_sounds.json'], workshop: ['workshop_sounds.json', 'fill_sounds.json', 'bread_sounds.json'] };
 // the water bag keeps its clip list in water.js (CLIPS), not in a json; copied here for warming only (a wrong name only costs a 404)
 const FIXED = { water: ['w_squish_06c.mp3', 'w_squish_09c.mp3', 'w_crack_03c.mp3', 'w_crack_04c.mp3', 'w_pop_00.mp3', 'w_pop_02.mp3', 'w_pop_03.mp3'], workshop: ['shape_thud.mp3', 'fill_glitter.mp3'] };
 const base = new URL('./', location.href);
