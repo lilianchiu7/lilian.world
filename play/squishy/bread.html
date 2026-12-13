@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+  /* 12-11 the veil between pages (src/nav.js): a page opens covered in its room's colour, frosted, and uncovers once the toy is drawn */
+  @view-transition{navigation:auto}
+  #veil{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:var(--veil,linear-gradient(180deg,rgba(239,228,214,.9),rgba(220,203,182,.9)));-webkit-backdrop-filter:blur(22px) saturate(1.1);backdrop-filter:blur(22px) saturate(1.1);transition:opacity .28s cubic-bezier(.33,0,.2,1)}
+  #veil.in{transition:opacity .2s ease-in}#veil.off{opacity:0}#veil.gone{visibility:hidden}
+</style>
+<script src="./src/inl_eaa54fc5.js"></script>
+<title>Squishy Workshop</title>
+<meta name="claude:search" content="A 3D Japanese souffle pancake stack you decorate and squish: pick a flavor, pick a tool from the wheel at the top (sauce, piping cream, berries, mint, sprinkles, sugar sifter), tap to decorate with undo, then press it like a slow-rise squishy.">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body{background:var(--wall,linear-gradient(180deg,#EFE4D6 0%,#E4D5C3 60%,#DCCBB6 100%))}
+  #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  #safe{position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);pointer-events:none;visibility:hidden}
+  /* top bar, toy switcher, how-to bar, "?" and goal line: the shared UI kit in src/chrome.js. It shows while squishing;
+     bread.html#decorate keeps the old decorate mode with its own hint card, so the kit steps aside there. */
+  body:not(.play) .uk-bar,body:not(.play) .uk-help,body:not(.play) .uk-pill,body:not(.play) .uk-goal{display:none}
+  body.play #hint{display:none}
+  #toast{position:fixed;top:27%;left:0;right:0;text-align:center;font-size:20px;font-weight:700;color:#3C2F22;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+
+  /* clear glass, same look as the how-to strip on the Christmas ball */
+  .glass{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(255,255,255,.15),0 10px 28px rgba(60,47,34,.10);
+    backdrop-filter:blur(10px) saturate(1.7);-webkit-backdrop-filter:blur(10px) saturate(1.7)}
+
+  /* undo: under the top bar, right side, clear of the tool wheel */
+  #undo{position:fixed;right:12px;top:calc(176px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:5px;padding:8px 13px 8px 11px;border-radius:999px;color:#3C2F22;font:600 13px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;cursor:pointer;z-index:4;transition:opacity .25s,transform .15s}
+  #undo b{font-size:17px;font-weight:600;line-height:1;margin-top:-1px}
+  #undo:active{transform:scale(.94)}
+  #undo[disabled]{opacity:.38;pointer-events:none}
+  .play #undo{opacity:0;pointer-events:none;transform:translateY(-8px)}
+  /* Done / Decorate: switches between decorating and squishing */
+  #mode{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));padding:9px 16px;border-radius:999px;color:#3C2F22;font:600 13px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;cursor:pointer;z-index:4;min-height:36px}
+  #mode:active{transform:scale(.94)}
+
+  /* bottom: what the hanging tool does, then the flavour chips */
+  .hint{position:fixed;left:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 130px);box-sizing:border-box;padding:8px 14px;border-radius:18px;color:#3C2F22;pointer-events:none;z-index:4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hint b{font-size:13px;font-weight:600}
+  .hint span{display:block;font-size:11.5px;color:#6B5A48;margin-top:2px}
+  .flavors{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:22px;max-width:calc(100vw - 24px);box-sizing:border-box;z-index:4}
+  .flavors button{all:unset;cursor:pointer;flex:1 1 0;min-width:54px;max-width:78px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 4px 6px;border-radius:17px;font-size:11px;font-weight:600;color:#3C2F22;text-shadow:0 1px 0 rgba(255,255,255,.5);box-sizing:border-box}
+  .flavors i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(60,47,34,.12),0 1px 3px rgba(60,47,34,.15)}
+  .flavors button.on{background:rgba(255,255,255,.5);box-shadow:0 1px 6px rgba(60,47,34,.08)}
+</style>
+<link rel="stylesheet" href="./assets/fonts/fonts.css">
+</head>
+<body>
+<div id="veil" aria-hidden="true"></div>
+<canvas id="c"></canvas>
+<div id="safe"></div>
+<button class="glass" id="undo" disabled aria-label="Undo"><b>↶</b>Undo</button>
+<div id="toast">Fresh out of the oven</div>
+<button class="glass" id="mode">Done</button>
+<div class="hint glass" id="hint"><b>Sauce: tap to drizzle</b><span>swipe the wheel to switch</span></div>
+<div class="flavors glass" id="flavors"></div>
+<script type="importmap">
+{"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<!-- 12-11 fetch the whole module tree at once instead of one level at a time -->
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js">
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.core.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./src/bread.js">
+<link rel="modulepreload" href="./src/stage.js">
+<link rel="modulepreload" href="./src/chrome.js">
+<link rel="modulepreload" href="./src/nav.js">
+<link rel="modulepreload" href="./src/rooms.js">
+<link rel="modulepreload" href="./src/souffle_sounds.js">
+<script type="module" src="./src/bread.js"></script>
+</body>
+</html>

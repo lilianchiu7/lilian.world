@@ -1,0 +1,22 @@
+{
+ "glitter": [
+  "fill_glitter.mp3",
+  "fill_glitter_b.mp3",
+  "fill_glitter_c.mp3"
+ ],
+ "snow": [
+  "fill_snow.mp3"
+ ],
+ "wax": [
+  "fill_wax.mp3"
+ ],
+ "dough": [
+  "fill_dough.mp3"
+ ],
+ "penguin": [
+  "fill_penguin.mp3"
+ ],
+ "sprinkle": [
+  "dec_sprinkle.mp3"
+ ]
+}

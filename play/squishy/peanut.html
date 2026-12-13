@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+  /* 12-11 the veil between pages (src/nav.js): a page opens covered in its room's colour, frosted, and uncovers once the toy is drawn */
+  @view-transition{navigation:auto}
+  #veil{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:var(--veil,linear-gradient(180deg,rgba(239,228,214,.9),rgba(220,203,182,.9)));-webkit-backdrop-filter:blur(22px) saturate(1.1);backdrop-filter:blur(22px) saturate(1.1);transition:opacity .28s cubic-bezier(.33,0,.2,1)}
+  #veil.in{transition:opacity .2s ease-in}#veil.off{opacity:0}#veil.gone{visibility:hidden}
+</style>
+<script src="./src/inl_eaa54fc5.js"></script>
+<title>Squishy Workshop · Peanut</title>
+<meta name="claude:search" content="A 3D peanut squishy: a yellow peanut-shell shaped dough toy covered in rows of small dimples. Press to leave finger imprints that slowly fill back in, stretch it long, flatten it; a muffled crunch from the crunchy bits inside.">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#F6EFE6;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body{background:var(--wall,linear-gradient(180deg,#EFE4D6 0%,#E4D5C3 60%,#DCCBB6 100%))}
+  #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  #panel{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));right:16px;width:min(260px,calc(100vw - 32px));background:rgba(255,255,255,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(60,47,34,.12);font-size:12.5px;color:#3C2F22}
+  #panel label{display:block;margin:6px 0 2px}
+  #panel input{width:100%}
+  #panel .seg{display:flex;gap:6px;margin-top:4px}#panel .seg button{flex:1;border:0;border-radius:9px;padding:6px 0;font:inherit;font-size:11.5px;background:rgba(60,47,34,.07);color:#3C2F22}#panel .seg button.on{background:#3C2F22;color:#fff}
+  #panel .v{float:right;color:#8A7864;font-variant-numeric:tabular-nums}
+  #toast{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:20px;font-weight:700;color:#3C2F22;opacity:0;transition:opacity .5s;pointer-events:none}
+  /* top bar, toy switcher, how-to bar, "?" and goal line: the shared UI kit in src/chrome.js */
+</style>
+<link rel="stylesheet" href="./assets/fonts/fonts.css">
+</head>
+<body>
+<div id="veil" aria-hidden="true"></div>
+<canvas id="c"></canvas>
+<script type="importmap">
+{"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+</script>
+<!-- 12-11 fetch the whole module tree at once instead of one level at a time -->
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.module.min.js">
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.186.1/three.core.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="./src/peanut.js">
+<link rel="modulepreload" href="./src/stage.js">
+<link rel="modulepreload" href="./src/chrome.js">
+<link rel="modulepreload" href="./src/nav.js">
+<link rel="modulepreload" href="./src/rooms.js">
+<link rel="modulepreload" href="./src/entrance.js">
+<link rel="modulepreload" href="./src/peanut_beads.js">
+<script type="module" src="./src/peanut.js"></script>
+</body>
+</html>
