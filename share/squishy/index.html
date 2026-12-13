@@ -104,6 +104,7 @@
     background:var(--ink);color:#fff;padding:14px 20px;
     box-shadow:4px 4px 0 var(--cream);transition:box-shadow .12s,transform .12s}
   .go:hover{box-shadow:1px 1px 0 var(--cream);transform:translate(3px,3px)}
+  .go.mk{margin-top:2px}   /* 02 里 Aura 介绍下面那个按钮,挂她的 Aura UTM(12-12 她定放 prompt 那里) */
 
   .res{position:relative;margin:0 16px 10px;border:1.5px solid var(--ink);overflow:hidden;
     background:var(--creamSoft);aspect-ratio:560/316}
@@ -339,19 +340,22 @@
 
   <div class="opt">
     <div class="oh"><span class="on">02</span><span class="ot" data-l="en">the prompt</span><span class="ot" data-l="zh">那段 prompt</span></div>
-    <p class="ob" data-l="en">the exact words i typed to the AI. here's how to make your own:</p>
-    <p class="ob" data-l="zh">我跟 AI 说的原话。自己做一个的步骤:</p>
+    <p class="ob" data-l="en">i built it in <span class="hl">Aura</span>, an app that lets you build real games from your phone. you tell it the game you want in a chat, it builds it, and you get a link your friends can open and play.</p>
+    <p class="ob" data-l="zh">我是用 <span class="hl">Aura</span> 做的,一个在手机上就能做出真游戏的 app。你在对话里告诉它想要什么游戏,它做出来,再给你一个链接,朋友点开就能玩。</p>
+    <a class="go mk" href="https://www.tryaura.dev/mobile/?c=aura_launch&amp;pid=creators&amp;shortlink=lilian-chiuuu&amp;source_caller=bulk&amp;onelink_id=I5cg&amp;af_adset=lilian.chiuuu&amp;af_channel=instagram" target="_blank" rel="noopener"><span data-l="en">make your own</span><span data-l="zh">自己做一个</span> <span>↗</span></a>
+    <p class="ob" data-l="en">here's how to make your own:</p>
+    <p class="ob" data-l="zh">自己做一个的步骤:</p>
     <div data-l="en"><div class="steps">
-      <div><i>1</i><span>open your AI and start a new chat.</span></div>
+      <div><i>1</i><span>get Aura on the App Store and start a new chat.</span></div>
       <div><i>2</i><span>paste message 1. swap the bakery and the butter for whatever squishy you dream of.</span></div>
       <div><i>3</i><span>send message 2 with 1 to 3 pics: the vibe you want, and the squishy itself.</span></div>
-      <div><i>4</i><span>keep telling it what to change, one thing at a time. then hit play and send your friends the link.</span></div>
+      <div><i>4</i><span>then steer it, one change at a time. messages 3 to 6 below are the ones i used. when it feels right, hit play and send your friends the link.</span></div>
     </div></div>
     <div data-l="zh"><div class="steps">
-      <div><i>1</i><span>打开你的 AI,开一个新对话。</span></div>
+      <div><i>1</i><span>在 App Store 下载 Aura,开一个新对话。</span></div>
       <div><i>2</i><span>粘进第 1 段。把面包店和黄油换成你想要的捏捏。</span></div>
       <div><i>3</i><span>发第 2 段,配 1 到 3 张图:你想要的氛围,和那个捏捏本身。</span></div>
-      <div><i>4</i><span>想改哪里就跟它说,一次改一件。改好点 play,把链接发给朋友。</span></div>
+      <div><i>4</i><span>然后一次改一件,告诉它往哪走。下面第 3 到 6 段就是我用的。满意了点 play,把链接发给朋友。</span></div>
     </div></div>
     <div class="box"><div class="bb"><span class="bn">squishy bakery</span><button class="cp" data-c="p1" data-ev="sq-copy-prompt"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1" hidden>build me a cozy 3D squishy game 🧈
 it&#x27;s a little bakery. the squishies sit in a glass display case on little plates with price tags, like pastries. tap one and you get to squeeze it.
@@ -359,6 +363,13 @@ it&#x27;s a little bakery. the squishies sit in a glass display case on little p
 start with a stick of butter in a thin wax shell. when i squeeze it, the wax cracks and falls off and the soft butter shows underneath. i&#x27;ll send you pics of the vibe!
 
 here&#x27;s the vibe + the butter i want 🫶</pre><div class="pv open" id="pv1"><div class="ps"><div class="pl"><span data-l="en">message 1 · the idea</span><span data-l="zh">第 1 段 · 想法</span></div><div class="sl"><p>build me a cozy 3D squishy game 🧈</p><p>it&#x27;s a little bakery. the squishies sit in a glass display case on little plates with price tags, like pastries. tap one and you get to squeeze it.</p><p>start with a stick of butter in a thin wax shell. when i squeeze it, the wax cracks and falls off and the soft butter shows underneath. i&#x27;ll send you pics of the vibe!</p></div></div><div class="ps"><div class="pl"><span data-l="en">message 2 · send with your pics</span><span data-l="zh">第 2 段 · 和图一起发</span></div><div class="sl"><p>here&#x27;s the vibe + the butter i want 🫶</p></div></div></div></div>
+    <div class="box"><div class="bb"><span class="bn">steer it</span><button class="cp" data-c="p2" data-ev="sq-copy-steer"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p2" hidden>add a soft crackly sound when the wax breaks. the harder i squeeze, the louder it cracks.
+
+fill the case with more squishies: a water bag full of little wax beads, a snow globe with a tiny penguin inside, a peanut that stretches, and a soufflé i can decorate.
+
+add a workshop where i make my own squishy: pick the shape, the skin, the filling, dip it in a color, then add sprinkles.
+
+at each step, show a little paper note that tells me what to do next, like "touch the butter to squeeze it".</pre><div class="pv open" id="pv2"><div class="ps"><div class="pl"><span data-l="en">message 3 · the sound</span><span data-l="zh">第 3 段 · 声音</span></div><div class="sl"><p>add a soft crackly sound when the wax breaks. the harder i squeeze, the louder it cracks.</p></div></div><div class="ps"><div class="pl"><span data-l="en">message 4 · more squishies</span><span data-l="zh">第 4 段 · 更多捏捏</span></div><div class="sl"><p>fill the case with more squishies: a water bag full of little wax beads, a snow globe with a tiny penguin inside, a peanut that stretches, and a soufflé i can decorate.</p></div></div><div class="ps"><div class="pl"><span data-l="en">message 5 · make your own</span><span data-l="zh">第 5 段 · 自己做</span></div><div class="sl"><p>add a workshop where i make my own squishy: pick the shape, the skin, the filling, dip it in a color, then add sprinkles.</p></div></div><div class="ps"><div class="pl"><span data-l="en">message 6 · the little notes</span><span data-l="zh">第 6 段 · 提示纸条</span></div><div class="sl"><p>at each step, show a little paper note that tells me what to do next, like "touch the butter to squeeze it".</p></div></div></div></div>
   </div>
 
   <div class="foot">made by Lilian Chiu &lt;3</div>
@@ -407,7 +418,7 @@ const REEL = 'https://www.instagram.com/reel/Dg32zmRRedH/';   // 新 trial(正�
 
 /* 01 按钮的去处。
    空着的时候按钮不跳转。 */
-const UTM = 'https://squishy-bakery-by-lilian-daisybirchsquishy687.play.tryaura.dev/';   // 01 按钮现在指游戏。Aura 给 UTM 后另加一个下载 Aura 的按钮
+const UTM = 'https://squishy-bakery-by-lilian-daisybirchsquishy687.play.tryaura.dev/';   // 01 按钮指游戏;Aura 的 UTM 在 02 底下那个 make your own 按钮(12-12 她定)
 (function () {
   const a = document.getElementById('live');
   if (UTM) a.href = UTM; else a.addEventListener('click', e => e.preventDefault());
