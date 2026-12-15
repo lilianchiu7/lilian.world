@@ -282,6 +282,18 @@
   .rg .ri.wide{aspect-ratio:3/2;background:#fff}
   .rg .ri.sq{aspect-ratio:1/1}
   .rg .ri.aud{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:34px}
+  .paths{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px 22px}
+  .path{position:relative;border:1.5px solid var(--ink);background:#fff;padding:12px 12px 11px;display:flex;flex-direction:column;gap:5px}
+  .path .pk{font-family:var(--mono);font-size:11px;font-weight:600;background:var(--ink);color:#fff;width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+  .path b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .path p{font-size:12.5px;line-height:1.5;color:var(--t2)}
+  .path .pf{margin-top:auto;font-family:var(--mono);font-size:10.5px;color:var(--amber)}
+  .stp{display:flex;align-items:center;gap:9px;margin:4px 16px 6px;flex-wrap:wrap}
+  .stp i{font-style:normal;font-family:var(--mono);font-size:12px;font-weight:600;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+  .stp b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .stp .tg{font-family:var(--mono);font-size:10.5px;color:var(--amber);border:1px solid var(--amber);padding:1px 6px}
+  .sd{margin:0 16px 12px 47px;font-size:13px;line-height:1.55;color:var(--t2)}
+  .dlb{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:600;color:var(--ink);text-decoration:none;border-bottom:1.5px solid var(--cream)}
   mark.sw{background:#FFE58A;color:inherit;padding:0 2px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
   .legend{padding:0 16px 14px;font-size:13px;color:var(--t2)}
   mark.sw{background:#FFE58A;color:inherit;padding:0 2px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
@@ -346,27 +358,27 @@
 
   <div class="opt">
     <div class="oh"><span class="on">02</span><span class="ot" data-l="en">the prompts</span><span class="ot" data-l="zh">用到的 prompt</span></div>
-    <p class="ob" data-l="en">the whole video is made with <b>Happy Wan</b> on Higgsfield: four little scenes, one Happy Wan prompt each, stitched together. Zappi is my own original character. here's the full recipe:</p>
-    <p class="ob" data-l="zh">整条片子都是在 Higgsfield 上用 <b>Happy Wan</b> 做的:四场小戏,每场一段 Happy Wan prompt,拼在一起。Zappi 是我自己设计的原创角色。完整做法:</p>
-    <div data-l="en"><div class="steps">
-      <div><i>1</i><span>design your character: paste prompt 1 into Nano Banana or Seedream on Higgsfield. make two sheets: one calm, one using its power (Zappi's bulb only lights up when he zaps something).</span></div>
-      <div><i>2</i><span>make each scene in Happy Wan with prompt 2. upload in this order so the numbers match: 1 photo of the room for this scene (image 1), your two character sheets (image 2 and 3), and a video or photo of your face (video 1).</span></div>
-      <div><i>3</i><span>write one prompt per scene (mine: popcorn on the sofa, crème brûlée at dinner, toast in the kitchen, the Christmas tree), then stitch the scenes together.</span></div>
-    </div></div>
-    <div data-l="zh"><div class="steps">
-      <div><i>1</i><span>设计角色:把 prompt 1 粘进 Higgsfield 的 Nano Banana 或 Seedream。出两张设定图:一张平时,一张在用超能力(Zappi 的灯泡只有放电那一下才亮)。</span></div>
-      <div><i>2</i><span>每一场戏用 prompt 2 在 Happy Wan 里生成。按这个顺序传,编号才对得上:这场戏的房间 1 张(image 1)、两张角色设定图(image 2 和 3)、你的脸的参考视频或照片(video 1)。</span></div>
-      <div><i>3</i><span>一场戏写一段 prompt(我的四场:沙发爆米花、晚餐焦糖布丁、厨房烤吐司、圣诞树),做完拼在一起。</span></div>
-    </div></div>
-    <p class="legend" data-l="en"><mark class="sw">highlighted</mark> = swap it for yours. everything else, keep as is.</p>
-    <p class="legend" data-l="zh"><mark class="sw">标黄的</mark>换成你自己的,其余照抄。</p>
-    <div class="refs"><div class="rh"><span data-l="en">everything I uploaded to Happy Wan for the tree scene</span><span data-l="zh">圣诞树那场我传进 Happy Wan 的全部素材</span></div><div class="rg">
-      <figure><div class="ri tall"><img src="refs/room.jpg" alt="empty room with the tree" loading="lazy"><span class="rn">1</span></div><figcaption><span data-l="en">image 1 · the empty room for this scene</span><span data-l="zh">image 1 · 这场戏的空房间</span></figcaption></figure>
-      <figure><div class="ri wide"><img src="refs/zappi-off.jpg" alt="Zappi, bulb off" loading="lazy"><span class="rn">2</span></div><figcaption><span data-l="en">image 2 · Zappi calm, bulb off</span><span data-l="zh">image 2 · Zappi 平时,灯泡不亮</span></figcaption></figure>
-      <figure><div class="ri wide"><img src="refs/zappi-on.jpg" alt="Zappi, bulb lit" loading="lazy"><span class="rn">3</span></div><figcaption><span data-l="en">image 3 · Zappi zapping, bulb lit</span><span data-l="zh">image 3 · Zappi 放电,灯泡全亮</span></figcaption></figure>
-      <figure><div class="ri sq"><img src="refs/me-video.jpg" alt="my face reference" loading="lazy"><span class="rn">v1</span></div><figcaption><span data-l="en">video 1 · reference for my face (video or photo)</span><span data-l="zh">video 1 · 我的脸的参考(视频或照片)</span></figcaption></figure>
-    </div></div>
+    <p class="ob" data-l="en">the whole video is made with <b>Happy Wan</b> on Higgsfield. pick your path:</p><p class="ob" data-l="zh">整条片子都是在 Higgsfield 上用 <b>Happy Wan</b> 做的。两条路,挑一条:</p>
+    <div class="paths">
+      <div class="path"><span class="pk">A</span><b data-l="en">use Zappi</b><b data-l="zh">直接用 Zappi</b><p data-l="en">download my images, add your face, paste the prompt as is. nothing to change.</p><p data-l="zh">下载我的图,加上你的脸,prompt 原样粘贴,一个字都不用改。</p><span class="pf"><span data-l="en">step 2 → 3</span><span data-l="zh">第 2 步 → 第 3 步</span></span></div>
+      <div class="path"><span class="pk">B</span><b data-l="en">your own character</b><b data-l="zh">换成你自己的角色</b><p data-l="en">design your character first, then change the yellow parts of the prompt.</p><p data-l="zh">先设计你的角色,再把 prompt 里标黄的地方换掉。</p><span class="pf"><span data-l="en">step 1 → 2 → 3</span><span data-l="zh">第 1 步 → 第 2 步 → 第 3 步</span></span></div>
+    </div>
+
+    <div class="stp"><i>1</i><b data-l="en">design your character</b><b data-l="zh">设计你的角色</b><span class="tg"><span data-l="en">path B only</span><span data-l="zh">只有 B 要做</span></span></div>
+    <p class="sd" data-l="en">paste prompt 1 into Nano Banana or Seedream on Higgsfield. make two sheets: one calm, one using its power.</p><p class="sd" data-l="zh">把 prompt 1 粘进 Higgsfield 的 Nano Banana 或 Seedream,出两张设定图:一张平时,一张在用超能力。</p>
     <div class="box"><div class="bb"><span class="bn">prompt 1 · nano banana / seedream · design the character</span><button class="cp" data-c="p1" data-ev="zp-copy-design"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1" hidden>A character sheet of a fully original cartoon character, not based on any existing franchise: a small chubby sand-beige cat, flat 2D cel-shaded anime style, one clean black outline, flat colors, no gradients, no texture. Brown ears, a small brown zigzag lightning-bolt mark on its forehead, large glossy solid black oval eyes with one big and one small white highlight, a small pink round blush. The head and the body are the same height, with short legs. A long thin tail ending in a round warm-yellow glass light bulb, switched off: no glow. Two poses: standing on the left, leaping on the right. Keep it soft, gentle and cute, never mean or smug. Plain white background, no text.</pre><div class="pv" id="pvp1"><div class="ps"><div class="sl"><p>A character sheet of a fully original cartoon character, not based on any existing franchise: <mark class="sw">a small chubby sand-beige cat</mark>, flat 2D cel-shaded anime style, one clean black outline, flat colors, no gradients, no texture.</p><p><mark class="sw">Brown ears, a small brown zigzag lightning-bolt mark on its forehead</mark>, large glossy solid black oval eyes with one big and one small white highlight, a small pink round blush.</p><p>The head and the body are the same height, with short legs.</p><p><mark class="sw">A long thin tail ending in a round warm-yellow glass light bulb, switched off: no glow.</mark> Two poses: standing on the left, leaping on the right.</p><p>Keep it soft, gentle and cute, never mean or smug.</p><p>Plain white background, no text.</p></div></div></div></div>
+
+    <div class="stp"><i>2</i><b data-l="en">upload to Happy Wan, in this order</b><b data-l="zh">按这个顺序传进 Happy Wan</b></div>
+    <p class="sd" data-l="en">the order is what makes image 1, 2, 3 in the prompt point to the right picture. path B: use your two sheets as image 2 and 3.</p><p class="sd" data-l="zh">顺序决定了 prompt 里的 image 1、2、3 指的是哪张。走 B 的话,image 2 和 3 换成你自己的两张设定图。</p>
+    <div class="refs"><div class="rg">
+      <figure><div class="ri tall"><img src="refs/room.jpg" alt="empty room with the tree" loading="lazy"><span class="rn">1</span></div><figcaption><span data-l="en">image 1 · the room</span><span data-l="zh">image 1 · 房间</span></figcaption><a class="dlb" href="dl/room-tree.jpg" download><span data-l="en">download ↓</span><span data-l="zh">下载 ↓</span></a></figure>
+      <figure><div class="ri wide"><img src="refs/zappi-off.jpg" alt="Zappi, bulb off" loading="lazy"><span class="rn">2</span></div><figcaption><span data-l="en">image 2 · Zappi calm</span><span data-l="zh">image 2 · Zappi 平时</span></figcaption><a class="dlb" href="dl/zappi-calm.png" download><span data-l="en">download ↓</span><span data-l="zh">下载 ↓</span></a></figure>
+      <figure><div class="ri wide"><img src="refs/zappi-on.jpg" alt="Zappi, bulb lit" loading="lazy"><span class="rn">3</span></div><figcaption><span data-l="en">image 3 · Zappi zapping</span><span data-l="zh">image 3 · Zappi 放电</span></figcaption><a class="dlb" href="dl/zappi-zapping.png" download><span data-l="en">download ↓</span><span data-l="zh">下载 ↓</span></a></figure>
+      <figure><div class="ri sq"><img src="refs/me-video.jpg" alt="face reference" loading="lazy"><span class="rn">v1</span></div><figcaption><span data-l="en">video 1 · your face (a video or photo of you)</span><span data-l="zh">video 1 · 你的脸(你自己的视频或照片)</span></figcaption></figure>
+    </div></div>
+
+    <div class="stp"><i>3</i><b data-l="en">paste prompt 2 into Happy Wan</b><b data-l="zh">把 prompt 2 粘进 Happy Wan</b></div>
+    <p class="sd" data-l="en">path A: paste as is (only touch the hair and outfit lines if yours look different). path B: change the <mark class="sw">yellow</mark> parts to your own.</p><p class="sd" data-l="zh">走 A:原样粘贴(只有你的发型和衣服不一样时,改那两句)。走 B:把<mark class="sw">标黄的</mark>换成你自己的。</p>
     <div class="box"><div class="bb"><span class="bn">prompt 2 · happy wan · one scene (the tree)</span><button class="cp" data-c="p2" data-ev="zp-copy-happywan"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p2" hidden>A 7-second vertical live-action scene with one 2D cartoon character: a complete little story with a clear before-and-after, cut into 3 shots like a great short film, with real, varied camera work (a slow push-in, a handheld follow, a natural tilt) that feels shot by a real camera operator, never busy, never chaotic. The pacing is brisk and snappy: every beat happens quickly with no lingering pauses; shot A is about 2.5 seconds, shot B about 1.5 seconds, shot C about 3 seconds. The world is real and already in motion when the scene starts. Zappi is always a flat 2D cel-animated cartoon with thick black outlines, never 3D, never a plush; it casts real shadows and real light. Zappi is the little cat in images 2 and 3: keep its exact design and colors. Zappi itself is the power source: its electricity comes from its own body, never from a plug in its paws. Its light-bulb tail is switched off, as in image 2, whenever it is not using electricity, and glows bright with tiny sparks, as in image 3, only while it zaps something. Shot on 35mm film, soft highlights, fine grain, natural motivated light, a rich film-graded palette with real skin tones. Everything is subtle and tactile, never AI-looking: real micro-expressions, natural blinks, real weight in every movement, layered textured clothes with real fabric folds, real skin and flyaway hair, lived-in surfaces with real wear and reflections.
 
 Image 1 is the exact living room of this scene: copy its layout exactly, the tree, the ornament box under it, the tall curtained windows and the single white wall outlet low on the wall to the right of the tree. Video 1 is the real woman: take only her face, long dark hair worn down with nothing in it, and slim build. She and Zappi adore each other; her emotions move and change through the scene like a real person&#x27;s, never one fixed smile: puzzled, then curious, then quietly amazed, then pure warmth; every reaction is small and natural, never worried, never wide-eyed, never a sigh; she says no words. Every action happens once, and nothing vanishes: anything removed is picked up by a hand. Absolutely no music, no score, no melody: only rich, layered real foley and room tone, her small laugh and Zappi&#x27;s short, high, squeaky little sounds, never a human laugh.
