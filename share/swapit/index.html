@@ -248,6 +248,10 @@
   .swc{min-width:0}
   .sw .box{margin:11px 0 0}
   .sw .bt{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere}
+  /* 参考照片:高度固定、宽度跟着原图走,不裁不变形 */
+  .rf{display:flex;align-items:center;gap:11px;padding:10px 11px;border-top:1.5px solid var(--ink);text-decoration:none;color:var(--t2)}
+  .rf img{width:auto;height:auto;max-height:112px;max-width:60%;object-fit:contain;display:block;border:1px solid rgba(18,18,18,.18)}
+  .rc{min-width:0;font-size:12.4px;line-height:1.45} .rc b{display:block;font-family:var(--mono);font-size:12px;color:var(--ink)}
   .bt mark{background:#FFE58A;color:inherit;padding:0 2px;border-radius:2px}
   .tip b{color:var(--ink);font-weight:600}
   .opt .bf{margin:14px 20px 14px} .opt .sw{margin:0 20px} .opt>.tip{margin:4px 20px 20px}
@@ -328,19 +332,19 @@
     <div class="sw">
       <img src="img/outfit.webp" alt="" loading="lazy">
       <div class="swc"><div class="sh">1. <span data-l="en">my outfit</span><span data-l="zh">换衣服</span></div><p class="sb" data-l="en">Tap the clothes. Add a photo of the outfit you want.</p><p class="sb" data-l="zh">点一下身上的衣服,加一张你想穿的那套的照片。</p>
-        <div class="box"><div class="bb"><span class="bn">outfit.prompt</span><button class="cp" data-k="outfit"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="outfit">replace @object1 <mark>cloth</mark> with @image1's <mark>cloth</mark>, keep everything else unchanged</div></div>
+        <div class="box"><div class="bb"><span class="bn">outfit.prompt</span><button class="cp" data-k="outfit"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="outfit">replace @object1 <mark>cloth</mark> with @image1's <mark>cloth</mark>, keep everything else unchanged</div><a class="rf" href="img/ref-outfit.jpg" target="_blank" rel="noopener"><img src="img/ref-outfit.webp" width="242" height="300" alt="" loading="lazy"><span class="rc"><b>@image1</b><span data-l="en">the photo I used, tap to open</span><span data-l="zh">我用的照片,点开看大图</span></span></a></div>
       </div>
     </div>
     <div class="sw">
       <img src="img/hat.webp" alt="" loading="lazy">
       <div class="swc"><div class="sh">2. <span data-l="en">a hat I never wore</span><span data-l="zh">加一顶帽子</span></div><p class="sb" data-l="en">There was no hat to tap, so I used the brush to paint over the top of my head, where the hat would sit. Then I added a photo of the hat.</p><p class="sb" data-l="zh">原来没戴帽子,没东西可点,所以我用画笔把头顶那块涂上,就是帽子会在的位置,再加一张帽子的照片。</p>
-        <div class="box"><div class="bb"><span class="bn">hat.prompt</span><button class="cp" data-k="hat"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="hat">put @image1's <mark>hat</mark> on @object1 <mark>my head</mark>, only add the <mark>hat</mark>, keep everything else unchanged</div></div>
+        <div class="box"><div class="bb"><span class="bn">hat.prompt</span><button class="cp" data-k="hat"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="hat">put @image1's <mark>hat</mark> on @object1 <mark>my head</mark>, only add the <mark>hat</mark>, keep everything else unchanged</div><a class="rf" href="img/ref-hat.jpg" target="_blank" rel="noopener"><img src="img/ref-hat.webp" width="400" height="221" alt="" loading="lazy"><span class="rc"><b>@image1</b><span data-l="en">the photo I used, tap to open</span><span data-l="zh">我用的照片,点开看大图</span></span></a></div>
       </div>
     </div>
     <div class="sw">
       <img src="img/cat.webp" alt="" loading="lazy">
       <div class="swc"><div class="sh">3. <span data-l="en">my pillow into a cat</span><span data-l="zh">抱枕变成猫</span></div><p class="sb" data-l="en">Go to a moment where you can see the whole pillow, then tap it. I throw it in the air and catch it, and the cat follows along.</p><p class="sb" data-l="zh">先把视频拖到能看见整个抱枕的那一刻,再点它。我把它抛起来又接住,猫也跟着一起动。</p>
-        <div class="box"><div class="bb"><span class="bn">cat.prompt</span><button class="cp" data-k="cat"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="cat">change the @object1 <mark>pillow</mark> into @image1 the <mark>cat</mark>, keep everything else unchanged</div></div>
+        <div class="box"><div class="bb"><span class="bn">cat.prompt</span><button class="cp" data-k="cat"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><div class="bt" data-k="cat">change the @object1 <mark>pillow</mark> into @image1 the <mark>cat</mark>, keep everything else unchanged</div><a class="rf" href="img/ref-cat.jpg" target="_blank" rel="noopener"><img src="img/ref-cat.webp" width="300" height="300" alt="" loading="lazy"><span class="rc"><b>@image1</b><span data-l="en">the photo I used, tap to open</span><span data-l="zh">我用的照片,点开看大图</span></span></a></div>
       </div>
     </div>
     <div class="sw">
@@ -409,7 +413,7 @@
 
 /* 🔴 把 reel 链接填这里,填了就自动嵌进去。留空就显示占位框
    例:const REEL = 'https://www.instagram.com/reel/DxxxxxxxxxX/'; */
-const REEL = 'https://www.instagram.com/lilian.chiuuu/reels/';
+const REEL = 'https://www.instagram.com/lilian.chiuuu/reel/Dg_PNx2S-Tr/';
 
 /* 封面图 + 播放键,点一下去 Instagram 看。
    不用 Instagram 自己的 embed:它是一张带头像栏和底栏的卡片,最窄也要 320px,
@@ -547,6 +551,7 @@ if (REEL) {
     hit(document.documentElement.getAttribute('lang') === 'zh' ? 'sw-switch-zh' : 'sw-switch-en'));
   document.querySelectorAll('.cp[data-k]').forEach(b =>
     b.addEventListener('click', () => hit('sw-copy-' + b.dataset.k)));
+  document.querySelectorAll('.rf').forEach(a => a.addEventListener('click', () => hit('sw-open-photo')));
 })();
 
 const PROMPTS = {"outfit": "replace @object1 cloth with @image1's cloth, keep everything else unchanged", "hat": "put @image1's hat on @object1 my head, only add the hat, keep everything else unchanged", "cat": "change the @object1 pillow into @image1 the cat, keep everything else unchanged", "dog": "Change the @object1 cat into the real living @image1 dog. keep everything else unchanged"};
