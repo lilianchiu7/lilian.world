@@ -1,19 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Paint Toss</title>
+<title>Paint Fight</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;background:#0b0b0c;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
 #stage{position:fixed;inset:0;display:grid;place-items:center}
 canvas#out{display:block;touch-action:none}
 /* 字只进固定的卡片,不压在画面上 */
-#card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 40px));box-sizing:border-box;padding:26px 24px 18px;border-radius:22px;background:rgba(20,20,22,.6);-webkit-backdrop-filter:blur(30px) saturate(1.5);backdrop-filter:blur(30px) saturate(1.5);border:1px solid rgba(255,255,255,.08);box-shadow:0 24px 70px rgba(0,0,0,.4);text-align:center;transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
-#card .ttl{font-size:18px;font-weight:600;letter-spacing:-.01em}
-#card p{margin:10px 0 20px;font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.66)}
-#go{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:12px 0;border-radius:12px;background:#f4f4f2;color:#111;font-size:15px;font-weight:600;text-align:center}
+/* 开始页:照雾镜那页的样式(12-17 她定),深底,内容压在左下角,签名跟在标题下面,快捷键在右下角慢慢呼吸 */
+#card{--pink:#F2BECD;--edge:clamp(24px,6vw,64px);--floor:clamp(74px,12vh,132px);position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end;padding:0 var(--edge) var(--floor);background:#0d0c0b;font:16px/1.7 -apple-system,system-ui,sans-serif;color:rgba(255,255,255,.62);text-align:left;transition:opacity .45s ease}
+#card h1{font-size:clamp(40px,8.5vw,64px);line-height:1;color:#fff;font-weight:600;letter-spacing:-.025em;margin:0}
+#card .sig{margin-top:8px;font-family:"Mrs Saint Delafield","Snell Roundhand","Brush Script MT",cursive;font-size:clamp(32px,6vw,44px);line-height:1;color:var(--pink)}
+#card p{margin:18px 0 0;max-width:400px;font-size:15px;line-height:1.65}
+#card p b{color:#fff;font-weight:600}
+#go{all:unset;margin-top:24px;align-self:flex-start;font:600 15px -apple-system,system-ui,sans-serif;color:#0d0c0b;background:var(--pink);padding:14px 34px;cursor:pointer}
+#go:hover{background:#F7D2DD}
+#go:active{transform:translateY(1px)}
 #go:focus-visible{outline:2px solid #fff;outline-offset:3px}
-#card .keys{margin-top:14px;font-size:11.5px;letter-spacing:.02em;color:rgba(255,255,255,.4)}
-body.go #card{opacity:0;transform:translate(-50%,-47%);pointer-events:none}
+#card small{position:absolute;right:var(--edge);bottom:var(--floor);text-align:right;color:rgba(255,255,255,.52);font-size:12.5px;line-height:2.3;letter-spacing:.02em;animation:keysBlink 2.6s ease-in-out infinite}
+#card small kbd{display:inline-block;min-width:22px;margin-right:7px;padding:2px 7px;font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#0d0c0b;background:var(--pink);border-radius:2px;vertical-align:1px;text-align:center}
+@keyframes keysBlink{0%,100%{opacity:.42}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#card small{animation:none;opacity:.9}}
+@media (max-width:560px){#card small{position:static;text-align:left;margin-top:26px}}
+body.go #card{opacity:0;pointer-events:none}
 #hint{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 40px);box-sizing:border-box;padding:9px 16px;border-radius:999px;background:rgba(20,20,22,.55);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-size:13px;color:rgba(255,255,255,.88);text-align:center;pointer-events:none;transition:opacity .4s;opacity:0}
 body.clean #hint{opacity:0!important}
 body.clean{cursor:none}
@@ -21,7 +32,13 @@ body.clean{cursor:none}
 video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 </style></head><body>
 <div id="stage"><canvas id="out"></canvas></div>
-<div id="card"><div class="ttl">Paint Toss</div><p>Left hand: twist the dial.<br>Right hand: fling the paint.</p><button id="go">Start</button><div class="keys">C wipe&ensp;·&ensp;P 9:16&ensp;·&ensp;R record&ensp;·&ensp;H hide</div></div>
+<div id="card">
+  <h1>Paint Fight</h1>
+  <div class="sig">by Lilian</div>
+  <p><b>Left hand:</b> grip the dial and twist to pick a color.<br><b>Right hand:</b> fling the paint at your screen.<br>Uses your camera.</p>
+  <button id="go">Start</button>
+  <small><kbd>C</kbd>wipe it clean<br><kbd>P</kbd>9:16 for reels<br><kbd>R</kbd>record<br><kbd>H</kbd>hide the hints</small>
+</div>
 <div id="hint"></div>
 <div id="rec"></div>
 <video id="cam" playsinline muted></video>
