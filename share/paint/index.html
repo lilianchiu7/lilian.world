@@ -45,7 +45,7 @@ const CFG = {
   aim: 0.16,            // 落点 = 出手点 + 手的速度 × 这么多秒:手往左甩,颜料就落在左边
   flight: 0.4,          // 泼出去飞多久(秒),12-17 她说反应慢,原来 0.62
   arc: 0.2,             // 抛物线拱多高(画面高的比例)
-  splat: 0.15,          // 砸开多大(画面高的比例),再乘上你离镜头多近、扔得多用力
+  splat: 0.2,           // 砸开多大(画面高的比例),再乘上你离镜头多近、扔得多用力。12-17 她说小,0.15 → 0.2
   cooldown: 0.5         // 扔完至少多久手里才会重新聚出一团
 };
 const qs = new URLSearchParams(location.search);
@@ -277,7 +277,7 @@ function stepBall(dt,t){ const h=slot.ball; ball.level=Math.min(1,ball.level+dt/
 function toss(x,y,m,s,t){ dbg.throws=(dbg.throws||0)+1; ball.lastM=null; ball.armed=0; ball.calm=false; ball.grow=0; ball.ready=t+CFG.cooldown*1000; did.toss=true;
   // 落点顺着手甩的方向走:出手点加上手的速度,手往左上甩就落在左上(12-17 她要的)
   const sp=Math.min(m.sp,3.5), k=m.sp>.01?sp/m.sp:0; const margin=.1; const lx=clamp(x+m.vx*k*Hh*CFG.aim+rnd(-.01,.01)*Hh,margin*Hh,W-margin*Hh), ly=clamp(y+m.vy*k*Hh*CFG.aim+rnd(-.01,.01)*Hh,.1*Hh,.85*Hh);
-  const power=clamp((m.sp+.75*Math.max(0,m.g))/4,.55,1.35), r0=s*CFG.ballSize, r1=Math.max(Hh*.105,r0*1.5), T=CFG.flight*lerp(1.12,.88,(power-.55)/.8), ang=Math.atan2(ly-y,lx-x), arc=CFG.arc*Hh*rnd(.9,1.1);
+  const power=clamp((m.sp+.75*Math.max(0,m.g))/4,.55,1.35), r0=s*CFG.ballSize, r1=Math.max(Hh*.13,r0*1.8), T=CFG.flight*lerp(1.12,.88,(power-.55)/.8), ang=Math.atan2(ly-y,lx-x), arc=CFG.arc*Hh*rnd(.9,1.1);
   // 泼出去的不是一颗球:一大坨在前面,周围带着一把大大小小的滴,散开着一起飞(12-17 她说一坨单独飞像屎)
   flying.push({s,x0:x,y0:y,x1:lx,y1:ly,r0,r1,t:0,T,c:ball.to,power,ang,main:true,bead:0,arc});
   for(let i=0;i<22;i++){ const q=Math.pow(Math.random(),.6), k=lerp(.24,.035,q), a=Math.random()<.6?ang+rnd(-.9,.9):rnd(0,TAU), sp=Hh*lerp(.06,.34,Math.pow(Math.random(),.7))*(.7+.5*power), d=rnd(-.05,.09);
@@ -295,7 +295,7 @@ function hit(f){ const R=Hh*CFG.splat*Math.pow(clamp(f.s/(Hh*.22),.5,2),.85)*cla
   for(let i=0;i<26;i++){ if(i>=14){ D.push(0,0,0,0); continue; } const a=Math.random()<.4?f.ang+rnd(-.6,.6):rnd(0,TAU); const q=Math.pow(Math.random(),1.4); D.push(a,lerp(.78,1.3,q),lerp(.05,.016,q)*rnd(.7,1.2),rnd(.05,.5)); }
   splats.push({x:f.x1,y:f.y1,R,F,D,c:f.c,t:0,seed:rnd(0,50)}); shake=1; shakeA=f.ang; splash(f.x1/W,f.power); }
 const Z18=new Array(72).fill(0),Z26=new Array(104).fill(0);
-function dot(f){ const R=f.r1*rnd(1.6,2.2); splats.push({x:f.x1,y:f.y1,R,F:Z18,D:Z26,c:f.c,t:.35,seed:rnd(0,50),small:true}); }
+function dot(f){ const R=f.r1*rnd(2.1,2.8); splats.push({x:f.x1,y:f.y1,R,F:Z18,D:Z26,c:f.c,t:.35,seed:rnd(0,50),small:true}); }
 function stepSplats(dt){ for(let i=splats.length-1;i>=0;i--){ const s=splats[i]; s.t+=dt/(s.small?.1:.2); if(s.t>=1){ s.t=1; drawSplat(base,s); splats.splice(i,1); if(!s.small||(s.R>Hh*.03&&Math.random()<.35)) spawnDrips(s); } } shake*=Math.exp(-dt*11);   /* 糊开快一倍:原来 0.34 秒 */ }
 function spawnDrips(s){ const c=[]; for(let i=0;i<18;i++){ const a=s.F[i*4],l=s.F[i*4+1]; if(Math.sin(a)>.15) c.push({x:s.x+Math.cos(a)*l*s.R,y:s.y+Math.sin(a)*l*s.R,r:s.F[i*4+3]*s.R*.8}); } c.push({x:s.x+rnd(-.2,.2)*s.R,y:s.y+.3*s.R,r:.055*s.R}); c.sort(()=>Math.random()-.5);
   for(const q of c.slice(0,3+(Math.random()*3|0))) drips.push({x:q.x,y0:q.y,y:q.y,r:q.r*rnd(.55,.85),len:s.R*rnd(.35,1.7),go:0,v:0,wait:rnd(0,.7),c:s.c}); }
@@ -315,9 +315,11 @@ let ac=null,master=null,recDest=null,nbuf=null; const mute=qs.has('mute');
 function audio(){ if(ac||mute) return; ac=new AudioContext(); master=ac.createGain(); master.gain.value=1.1; master.connect(ac.destination); nbuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
 function nz(t,dur,type,f0,f1,q,vol,pan,att=.002){ const s=ac.createBufferSource(); s.buffer=nbuf; const f=ac.createBiquadFilter(); f.type=type; f.Q.value=q; f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+dur); const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dur); const p=ac.createStereoPanner(); p.pan.value=clamp(pan*2-1,-.8,.8); s.connect(f).connect(g).connect(p).connect(master); s.start(t,Math.random()); s.stop(t+dur+.02); }
 function ping(t,f,dur,vol){ const o=ac.createOscillator(),g=ac.createGain(); o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.01); }
-function click(run){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(run,24)/24); nz(t,.012,'bandpass',3000*up,2200*up,6,.36,.25,.0006); ping(t,1900*up,.018,.08); }
-function pawl(){ if(!ac) return; const t=ac.currentTime; nz(t,.008,'bandpass',4300,3200,8,.14,.25,.0005); }
-function detent(){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(wheel.run,24)/24); nz(t,.03,'bandpass',1500*up,700,2.5,.7,.25,.0008); ping(t,620*up,.045,.14); nz(t+.004,.05,'lowpass',500,120,.7,.35,.25,.001); }
+// 滚轮的声音:低沉、被阻尼压住的「咯」,像相机光圈环、音响音量旋钮;不要高频的塑料「嗒」(12-17 她说太清脆太尖)
+function thump(t,f0,f1,dur,vol){ const o=ac.createOscillator(),g=ac.createGain(); o.type='sine'; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.002); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.02); }
+function click(run){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(run,24)/48); nz(t,.016,'bandpass',900*up,620*up,2.2,.3,.25,.0012); nz(t,.02,'lowpass',420,160,.7,.16,.25,.001); }
+function pawl(){ if(!ac) return; const t=ac.currentTime; nz(t,.011,'bandpass',1250,900,2.5,.09,.25,.001); }
+function detent(){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(wheel.run,24)/48); thump(t,165*up,105,.07,.5); nz(t,.045,'lowpass',800,150,.8,.45,.25,.0012); nz(t,.018,'bandpass',1100*up,800,2,.18,.25,.001); }
 function whoosh(x){ if(!ac) return; nz(ac.currentTime,.34,'bandpass',420,1500,1.1,.16,x,.09); }
 function splash(x,p){ if(!ac) return; const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(); o.frequency.setValueAtTime(170,t); o.frequency.exponentialRampToValueAtTime(52,t+.11); g.gain.setValueAtTime(.7*p,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16); o.connect(g).connect(master); o.start(t); o.stop(t+.18); nz(t,.13,'lowpass',3800,500,.6,.75*p,x); nz(t+.03,.24,'bandpass',1500,420,1.6,.28*p,x,.02); for(let i=0;i<5;i++) nz(t+.07+Math.random()*.2,.03,'bandpass',rnd(900,2300),500,5,.15,x+rnd(-.2,.2)); }
 function swipe(){ if(ac) nz(ac.currentTime,.5,'bandpass',700,1900,2.2,.2,.5,.12); }
