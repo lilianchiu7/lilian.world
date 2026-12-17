@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Paint Toss</title>
+<style>
+html,body{margin:0;height:100%;background:#0c0d0f;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;color:#fff}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+canvas#out{display:block;touch-action:none}
+#hint{position:fixed;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;font-size:15px;line-height:1.5;text-shadow:0 1px 10px rgba(0,0,0,.55);pointer-events:none;transition:opacity .5s}
+#keys{position:fixed;right:18px;top:16px;font-size:12.5px;opacity:.72;text-shadow:0 1px 8px rgba(0,0,0,.6);display:flex;gap:14px}
+#keys button{all:unset;cursor:pointer;padding:4px 0}
+#keys button:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:3px}
+body.clean #hint,body.clean #keys{opacity:0;pointer-events:none}
+body.clean{cursor:none}
+#rec{position:fixed;left:18px;top:18px;width:11px;height:11px;border-radius:50%;background:#ff3b30;display:none}
+video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="stage"><canvas id="out"></canvas></div>
+<div id="hint">loading the hand tracker…</div>
+<div id="keys"><button data-k="c">C&nbsp;&nbsp;wipe</button><button data-k="p">P&nbsp;&nbsp;9:16</button><button data-k="r">R&nbsp;&nbsp;record</button><button data-k="h">H&nbsp;&nbsp;hide</button></div>
+<div id="rec"></div>
+<video id="cam" playsinline muted></video>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script>
+'use strict';
+/* ============ 可以调的数,都在这里 ============ */
+// 她 2026-12-16 23:49 给的圆点图取色,23:52 去掉芥末黄 #E9AA3C,留 6 个,顺时针:深酒红 · 橘红 · 柠檬黄 · 绿 · 蓝 · 粉
+// 上一套(23:44 的 6 个 Pantone):'#A9C3A5','#EA582A','#8E003F','#D85E8E','#FEDA63','#BAD5E8'
+const PAINT = ['#6E1617','#E25332','#DFF156','#4BA554','#3D7AC1','#E574B5'];
+const N = PAINT.length;
+const CFG = {
+  wheelSize: 1.42,      // 盘子半径 = 手掌长 × 这个
+  wheelGain: 4.0,       // 手拧 1 度,盘子转几度。手拧 15 度换一格
+  ballSize: 0.55,       // 球半径 = 手掌长 × 这个
+  throwScore: 2.1,      // 扔的门槛,越小越容易扔出去。键盘 - 和 = 可以当场调
+  flight: 0.62,         // 球飞多久(秒)
+  arc: 0.2,             // 抛物线拱多高(画面高的比例)
+  splat: 0.17,           // 炸开多大(画面高的比例)
+  cooldown: 0.45        // 扔完多久手里长出下一颗
+};
+const qs = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const out = $('out'), video = $('cam'), hint = $('hint');
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v)), lerp = (a,b,t) => a+(b-a)*t, TAU = Math.PI*2;
+const rnd = (a,b) => a+Math.random()*(b-a);
+const hex = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16)/255);
+const COL = PAINT.map(hex);
+
+/* ============ WebGL ============ */
+const gl = out.getContext('webgl2', { alpha:false, antialias:false, preserveDrawingBuffer:true });
+if (!gl) hint.textContent = 'this browser has no WebGL2, please use Chrome';
+const halfF = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+gl.getExtension('OES_texture_float_linear');
+const VS = `#version 300 es
+in vec2 a; uniform vec2 uRes; uniform vec4 uBox; out vec2 px; void main(){ px = uBox.xy + a*uBox.zw; vec2 c = px/uRes*2.-1.; gl_Position = vec4(c.x,-c.y,0,1); }`;
+const HEAD = `#version 300 es
+precision highp float; in vec2 px;
+float hash(float n){ return fract(sin(n*127.1)*43758.5453); }
+float hash2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y); }
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+// 一扇窗的倒影:湿颜料上最像真的那一块高光
+float windowLight(vec3 n){ vec3 r = reflect(vec3(0,0,-1), n); vec2 q = (r.xy - vec2(-.52,-.60))/vec2(.23,.27);
+  float b = smoothstep(1.06,.9,abs(q.x))*smoothstep(1.06,.9,abs(q.y)); b *= 1. - .75*smoothstep(.12,.05,abs(q.x)) ; b *= 1. - .75*smoothstep(.11,.05,abs(q.y+.1)); return b*step(0.,r.z+.35); }
+// 颜料的质感:哑光为主,只有一层很柔的光泽,不照出窗户(2026-12-16 她说太塑料)
+vec3 wet(vec3 c, vec3 n){ vec3 L = normalize(vec3(-.45,-.65,.75)); float d = max(dot(n,L),0.); float f = pow(1.-max(n.z,0.),2.5);
+  vec3 Hv = normalize(L+vec3(0,0,1)); float sp = pow(max(dot(n,Hv),0.),18.)*.16;
+  return c*(.66+.40*d) + c*.10*(1.-f) + vec3(sp) - c*.10*f; }
+`;
+const FS = {
+copy: HEAD+`uniform vec2 uRes; uniform sampler2D tC,tH; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; void main(){ vec2 u=vec2(px.x/uRes.x,1.-px.y/uRes.y); o0=texture(tC,u); o1=texture(tH,u);} `,
+// 摄像头画面 + 玻璃上的颜料
+scene: HEAD+`uniform vec2 uRes; uniform sampler2D tV,tC,tH; uniform vec4 uCrop; uniform float uMir,uHas; uniform vec2 uShake; out vec4 o;
+vec3 bg(vec2 q){ vec2 c=(q-.5)*.985+.5; if(uMir>.5) c.x=1.-c.x; c=clamp(c,0.,1.); return uHas>.5?texture(tV,uCrop.xy+c*uCrop.zw).rgb:mix(vec3(.80,.82,.84),vec3(.66,.69,.72),q.y); }
+float Hn(vec2 u){ return texture(tH,u).r/(uRes.y*.012); }   // 颜料厚度,大约 0 到 1.3
+void main(){ vec2 q=(px+uShake)/uRes; vec2 e=1./uRes; vec2 u=vec2(q.x,1.-q.y); vec3 v=bg(q);
+  // 颜料糊在镜头那块玻璃上,我们隔着玻璃看它。真实感靠这几样:薄处透光被染色、厚处被房间的光从后面照亮、边缘和小水珠像小透镜把后面的画面扭弯、贴着玻璃那圈深边、气泡(2026-12-16 她说纯哑光没感觉,要在镜头上非常真实)
+  float bl=1.6*uRes.y/1080.; vec4 p=texture(tC,u)*.36; for(int i=0;i<6;i++){ float a=float(i)*1.047+.5; p+=texture(tC,u+vec2(cos(a),sin(a))*bl*e)*.1067; }
+  if(p.a>.003){ float s=1.5; float D=Hn(u)/max(texture(tC,u).a,.05);
+    vec2 gr=vec2(Hn(u+vec2(s,0)*e)-Hn(u-vec2(s,0)*e),Hn(u-vec2(0,s)*e)-Hn(u+vec2(0,s)*e))/(2.*s)*uRes.y*.012; vec3 n=normalize(vec3(-gr*3.,1.));
+    float curve=smoothstep(.05,.5,length(gr));
+    vec2 rq=q+n.xy*vec2(1.,-1.)*(.006+.03*curve);                         // 折射:像小透镜一样把后面扭弯
+    vec3 thru=vec3(0); for(int i=0;i<5;i++){ float a=float(i)*1.2566; thru+=bg(rq+vec2(cos(a),sin(a))*e*5.*uRes.y/1080.); } thru/=5.;
+    vec3 far=vec3(0); for(int i=0;i<6;i++){ float a=float(i)*1.047; far+=bg(q+vec2(cos(a),sin(a))*.06); } far/=6.;
+    float lum=dot(far,vec3(.299,.587,.114));
+    vec3 col=p.rgb/max(p.a,.001); float mott=noise(px*.06)*.55+noise(px*.21)*.3+noise(px*.8)*.15;
+    float thick=clamp(D*(.75+.5*mott),0.,1.6); float T=exp(-thick*4.2);   // 越厚越不透光
+    vec3 tint=pow(col,vec3(.75));
+    vec3 body=col*(.42+.78*lum)*(.94+.1*mott);                           // 被后面的光照亮的颜料本体
+    vec3 glass=thru*tint*1.08;                                           // 薄处像彩色玻璃纸
+    vec3 c=mix(body,glass,T);
+    float rim=smoothstep(.22,.0,D)*smoothstep(.15,.6,p.a); c*=1.-.32*rim;    // 贴着玻璃那圈深边
+    c=mix(c,c*thru*1.6,.18*curve);                                       // 水珠里透出扭弯的画面
+    // 气泡
+    vec2 cell=floor(px/16.); vec2 cp=(cell+.2+.6*vec2(hash2(cell),hash2(cell+7.)))*16.; float br=1.+2.2*hash2(cell+3.); float bd=length(px-cp);
+    if(hash2(cell+11.)<.055&&D>.45){ float ring=smoothstep(br+.9,br,bd)*smoothstep(br-1.4,br-.4,bd); c=mix(c,c*.7,ring*.5); c+=vec3(.5)*smoothstep(.9,0.,length(px-cp+vec2(.5,.6)*br))*.5; }
+    // 只有弯得厉害的地方(水珠、流痕的珠头)才有一点小亮点
+    vec3 L=normalize(vec3(-.4,-.6,.7)); float sp=pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.),40.)*curve; c+=vec3(.85)*sp;
+    v=mix(v,c,p.a*mix(.9,1.,1.-T)); }
+  o=vec4(v,1); }`,
+// 砸开的那一下
+splat: HEAD+`uniform vec2 uC; uniform float uR,uT,uSeed; uniform vec3 uCol; uniform vec4 uF[18]; uniform vec4 uD[26];
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+float cap(vec2 p,vec2 b,float r0,float r1){ float h=clamp(dot(p,b)/max(dot(b,b),1e-5),0.,1.); return length(p-b*h)-mix(r0,r1,sqrt(h)); }
+void main(){ vec2 p=(px-uC)/uR; float L=length(p); float g=1.-pow(1.-uT,3.4); float g0=mix(.30,1.,g);
+  float an=atan(p.y,p.x); float wob=noise(vec2(cos(an),sin(an))*2.6+uSeed)*.16+noise(vec2(cos(an),sin(an))*7.+uSeed*2.)*.05;
+  float d=L-(.50+wob*1.6)*g0;
+  for(int i=0;i<18;i++){ vec4 f=uF[i]; if(f.y<=0.) continue; vec2 dir=vec2(cos(f.x),sin(f.x)); vec2 tip=dir*f.y*g; d=smin(d,cap(p,tip,.16*g0,f.z),.12); d=smin(d,length(p-tip)-f.w*g,.06); }
+  float gd=1.-pow(1.-uT,2.6);
+  for(int i=0;i<26;i++){ vec4 f=uD[i]; vec2 dir=vec2(cos(f.x),sin(f.x)); vec2 q=p-dir*f.y*gd; float al=dot(q,dir), ac=dot(q,vec2(-dir.y,dir.x)); if(f.z<=0.) continue; float st=1.+f.w*(1.-uT*.55); d=smin(d,(length(vec2(al/st,ac))-f.z*smoothstep(0.,.2,uT)),.018); }
+  float aa=1.2/uR; float A=smoothstep(aa,-aa,d); if(A<.002) discard;
+  float x=clamp(-d/.105,0.,1.); float dome=sqrt(max(0.,1.-(1.-x)*(1.-x)));
+  float thin=mix(1.,.42+.45*noise(p*4.+uSeed*9.),smoothstep(.1,.34,-d));            // 边上一圈厚,中间被压薄、厚薄不匀
+  float ray=(noise(vec2(an*16.,L*1.5-uSeed))-.5)*.5*smoothstep(.05,.35,L);       // 压扁时从中心往外的放射状纹路
+  float h=(dome*thin+ray*dome)*uR*.082;
+  vec3 c=uCol*(1.-.10*noise(p*3.+uSeed)); o0=vec4(c*A,A); o1=vec4(h*A,0,0,A); }`,
+// 往下流的那一滴
+drip: HEAD+`uniform vec2 uA,uB; uniform float uR,uR0; uniform vec3 uCol; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+void main(){ vec2 pa=px-uA,ba=uB-uA; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.); float r=mix(uR0,uR,h*h); float d=length(pa-ba*h)-r; float A=smoothstep(1.,-1.,d); if(A<.002) discard;
+ float x=clamp(-d/max(r,1.),0.,1.); float H=sqrt(max(0.,1.-(1.-x)*(1.-x)))*r*.62; o0=vec4(uCol*A,A); o1=vec4(H*A,0,0,A);} `,
+// 颜料球
+ball: HEAD+`uniform vec2 uC; uniform float uR,uSpin,uLevel,uAlpha,uFlat,uTime; uniform vec3 uCol,uCol2; out vec4 o;
+void main(){ vec2 p=(px-uC)/uR; float r=length(p); float A=smoothstep(1.+1.1/uR,1.-1.1/uR,r);
+ float sh=uFlat>.5?0.:smoothstep(1.28,.75,length(p-vec2(.10,.20)))*.30;
+ if(A<.002&&sh<.002) discard; r=min(r,.999); vec3 n=vec3(p,sqrt(max(0.,1.-r*r))); 
+ float lv=1.-2.*uLevel*1.12+.12+sin(p.x*5.+uTime*9.)*.07*step(uLevel,.995); vec3 c=mix(uCol,uCol2,smoothstep(lv-.03,lv+.03,p.y));
+ float cs=cos(uSpin),sn=sin(uSpin); vec3 m=vec3(n.x*cs-n.z*sn*.5,n.y*cs+n.z*sn,n.z*cs-n.y*sn); if(uFlat<.5) c*=1.-.16*smoothstep(.035,.012,abs(m.x*.35+m.y*.94));
+ vec3 s=wet(c,n); s+=c*.14*smoothstep(.35,1.,r)*max(dot(n,normalize(vec3(.5,.8,.1))),0.); s=mix(s,c*.9+.05,.12);
+ float a=A*uAlpha, b=sh*(1.-A)*uAlpha; o=vec4(s*a,a+b); }`,
+// 白瓷调色盘 + 指针
+wheel: HEAD+`uniform vec2 uC; uniform float uR,uRot,uAlpha,uFlap,uSel; uniform vec3 uP[${N}]; uniform float uBump; out vec4 o;
+vec2 rot(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(c*p.x+s*p.y,-s*p.x+c*p.y); }
+float well(vec2 p,int i){ float a=float(i)*${(TAU/N).toFixed(6)}; return length(p-vec2(sin(a),-cos(a))*.50); }
+float puddle(vec2 q,int i){ float a=float(i)*${(TAU/N).toFixed(6)}; vec2 k=q-vec2(sin(a),-cos(a))*.50; float an=atan(k.y,k.x); float w=.148+.016*sin(an*3.+float(i)*2.1)+.011*sin(an*5.+float(i)*4.7); w*=1.+(.14+.08*uBump)*smoothstep(.6,.0,abs(float(i)-uSel)); return length(k)-w; }
+// 外圈是一只拉丝金属旋钮圈(像 Nest 恒温器),一圈细刻纹跟着转;里面是白瓷,6 格湿颜料
+float H(vec2 q){ float L=length(q); float an=atan(q.y,q.x);
+  float h=.05*smoothstep(1.,.975,L)+.035*smoothstep(.70,.735,L); h-=.012*smoothstep(.82,.80,L)*smoothstep(.735,.755,L);
+  h-=.008*smoothstep(.88,.9,L)*pow(abs(sin(an*45.)),6.);
+  for(int i=0;i<${N};i++){ h-=.050*smoothstep(.205,.155,well(q,i)); float d=puddle(q,i); float x=clamp(-d/.085,0.,1.); h+=.062*sqrt(max(0.,1.-(1.-x)*(1.-x))); }
+  h-=.035*smoothstep(.235,.17,L); return h; }
+void main(){ vec2 p=(px-uC)/uR; vec2 q=rot(p,uRot); float L=length(p); float aa=1.3/uR; float A=smoothstep(1.+aa,1.-aa,L);
+  float sh=smoothstep(1.22,.82,length(p-vec2(.04,.11)))*.36; vec3 col=vec3(0);
+  if(A>.001){ float e=.011; float h0=H(q); vec2 gq=vec2(H(q+vec2(e,0))-h0,H(q+vec2(0,e))-h0)/e; vec2 g=rot(gq,-uRot); vec3 n=normalize(vec3(-g*1.15,1.));
+    vec3 base=vec3(.925,.935,.94); float ao=1.; float wetA=0.; float an=atan(q.y,q.x);
+    float metal=smoothstep(.735,.745,L); vec3 steel=vec3(.70,.715,.73)*(.86+.22*noise(vec2(an*2.,L*420.)))+.05*noise(vec2(an*40.,L*30.));
+    steel*=1.-.18*smoothstep(.88,.9,L)*pow(abs(sin(an*45.)),6.); base=mix(base,steel,metal);
+    for(int i=0;i<${N};i++){ float w=well(q,i); ao*=1.-.16*smoothstep(.215,.16,w); float d=puddle(q,i); float m=smoothstep(aa*1.2,-aa*1.2,d); base=mix(base,uP[i],m); wetA=max(wetA,m); }
+    vec3 Ld=normalize(vec3(-.45,-.65,.75)); vec3 porc=base*ao*(.62+.46*max(dot(n,Ld),0.))+windowLight(n)*.12;
+    vec2 lp=rot(q,-uRot); float sweep=pow(max(0.,sin(atan(lp.y,lp.x)*2.+.9)),3.); vec3 met=base*(.55+.35*max(dot(n,Ld),0.))+vec3(.26*sweep+.55*windowLight(n));
+    col=mix(porc,met,metal); col=mix(col,wet(base,n),wetA); }
+  // 指针:夹在盘沿上的小水滴,换格时被拨一下
+  vec2 t=p-vec2(0.,-1.12); t=rot(t,uFlap); float ty=clamp((t.y+.02)/.27,0.,1.); float pd=length(t-vec2(0.,ty*.23))-mix(.098,.012,ty);
+  float PA=smoothstep(aa,-aa,pd); float psh=smoothstep(.07,-.03,length((t-vec2(.02,.05))-vec2(0.,ty*.23))-mix(.098,.012,ty))*.3;
+  vec3 pn=vec3(0,0,1); { float x=clamp(-pd/.09,0.,1.); float rr=1.-x; vec2 dir=normalize(t-vec2(0.,ty*.23)+1e-5); pn=normalize(vec3(rot(dir,-uFlap)*rr,sqrt(max(.02,1.-rr*rr)))); }
+  int si=int(uSel+.5); vec3 pc=wet(vec3(.13,.135,.15),pn);
+  float a=A; vec3 c=col*A; float shadow=sh*(1.-A); shadow=max(shadow,psh*(1.-PA)); c=mix(c,pc,PA); a=max(A,PA);
+  c*=1.-psh*(1.-PA)*A; o=vec4(c*uAlpha,(a+shadow*(1.-a))*uAlpha); }`
+};
+function prog(fs){ const p=gl.createProgram(); for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){ const h=gl.createShader(t); gl.shaderSource(h,s); gl.compileShader(h); if(!gl.getShaderParameter(h,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p,h); }
+  gl.bindAttribLocation(p,0,'a'); gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u={}; const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS); for(let i=0;i<n;i++){ const a=gl.getActiveUniform(p,i); u[a.name.replace('[0]','')]={l:gl.getUniformLocation(p,a.name),t:a.type}; } return {p,u}; }
+const P={}; for(const k in FS) P[k]=prog(FS[k]);
+const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+let W=0,Hh=0;
+function draw(name,box,u){ const {p,u:L}=P[name]; gl.useProgram(p); const all=Object.assign({uRes:[W,Hh],uBox:box},u); let unit=0;
+  for(const k in all){ const i=L[k]; if(!i) continue; const v=all[k]; switch(i.t){ case gl.FLOAT: gl.uniform1f(i.l,v); break; case gl.FLOAT_VEC2: gl.uniform2fv(i.l,v); break; case gl.FLOAT_VEC3: gl.uniform3fv(i.l,v); break; case gl.FLOAT_VEC4: gl.uniform4fv(i.l,v); break; case gl.SAMPLER_2D: gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,v); gl.uniform1i(i.l,unit++); break; } }
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4); }
+function tex(w,h,f16){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); if(f16&&halfF) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null); else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); return t; }
+function fbo(){ const c=tex(W,Hh,false),h=tex(W,Hh,true),f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c,0); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,h,0); gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); return {f,c,h}; }
+let base=null,live=null; const drop=b=>{ if(b){ gl.deleteTexture(b.c); gl.deleteTexture(b.h); gl.deleteFramebuffer(b.f); } };
+const vtex=[tex(2,2),tex(2,2)]; let front=0, hasVideo=false;
+
+/* ============ 画面尺寸 ============ */
+let portrait=qs.has('portrait'), mirror=true, crop=[0,0,1,1];
+function layout(){ const iw=innerWidth,ih=innerHeight; let cw=iw,ch=ih; if(portrait){ ch=ih; cw=Math.round(ih*9/16); if(cw>iw){ cw=iw; ch=Math.round(iw*16/9); } }
+  out.style.width=cw+'px'; out.style.height=ch+'px'; let s=Math.min(devicePixelRatio||1,2); s=Math.min(s,1920/Math.max(cw,ch)); if(portrait) s=1920/ch; const w=Math.round(cw*s/2)*2,h=Math.round(ch*s/2)*2;
+  if(w!==W||h!==Hh){ W=out.width=w; Hh=out.height=h; drop(base); drop(live); base=fbo(); live=fbo(); splats.length=0; drips.length=0; } setCrop(); }
+function setCrop(){ const vw=video.videoWidth||16,vh=video.videoHeight||9,va=vw/vh,a=W/Hh; crop = va>a ? [(1-a/va)/2,0,a/va,1] : [0,(1-va/a)/2,1,va/a]; }
+function toPx(l){ let x=(l.x-crop[0])/crop[2], y=(l.y-crop[1])/crop[3]; if(mirror) x=1-x; return {x:((x-.5)/.985+.5)*W, y:((y-.5)/.985+.5)*Hh}; }
+
+/* ============ 手 ============ */
+// 两个位子:盘子(她的左手)和球(她的右手)。库给的左右标签一帧一变,不用;开头按画面左右分,之后各跟各的手。
+const slot={ wheel:mk(), ball:mk() };
+function mk(){ return {on:false,seen:-9e9,x:0,y:0,s:0,ang:0,raw:null,hist:[],show:0}; }
+let swapSince=0;
+function measure(lm){ const p=lm.map(toPx), d=(a,b)=>Math.hypot(p[a].x-p[b].x,p[a].y-p[b].y);
+  const s=Math.max(d(0,9),d(0,5)*.98,d(5,17)*1.35), cx=(p[0].x+p[5].x+p[9].x+p[17].x)/4, cy=(p[0].y+p[5].y+p[9].y+p[17].y)/4;
+  const gx=p[4].x*.5+(p[8].x+p[12].x)*.25, gy=p[4].y*.5+(p[8].y+p[12].y)*.25;                       // 拇指和食中指之间,捏着球的地方
+  return {p,s,cx,cy,bx:lerp(cx,gx,.55),by:lerp(cy,gy,.55),ang:Math.atan2(p[9].x-p[0].x,-(p[9].y-p[0].y))}; }
+function onHands(list,t,mt=t){ const m=list.map(measure), near=(h,q)=>t-h.seen<900?Math.hypot(h.x-q.cx,h.y-q.cy):Infinity; const w=slot.wheel,b=slot.ball; let mw=null,mb=null;
+  if(m.length>=2){ const [a,c]=m; const k1=near(w,a)+near(b,c),k2=near(w,c)+near(b,a); let aW; if(isFinite(k1)&&isFinite(k2)) aW=k1<=k2; else aW=a.cx<c.cx; mw=aW?a:c; mb=aW?c:a;
+    // 分反了(盘子跑到右边去)而且两只手都稳着,就换回来
+    if(mw.cx>mb.cx+W*.08&&speed(b)<.7){ if(!swapSince) swapSince=t; if(t-swapSince>500){ [mw,mb]=[mb,mw]; b.hist.length=0; swapSince=0; } } else swapSince=0; }
+  else if(m.length===1){ const q=m[0],dw=near(w,q),db=near(b,q); if(isFinite(dw)||isFinite(db)) (dw<=db)?mw=q:mb=q; else (q.cx<W/2)?mw=q:mb=q; }
+  put(w,mw,t,mt); put(b,mb,t,mt); }
+function put(h,q,t,mt){ if(!q){ return; } const fresh=mt-(h.mt??-9e9)>400||t-h.seen>1500; const dt=Math.max(.008,(mt-(h.mt??mt))/1000); h.mt=mt;
+  if(fresh){ h.hist.length=0; h.x=q.cx; h.y=q.cy; h.s=q.s; h.ang=q.ang; h.bx=q.bx; h.by=q.by; }
+  else { const v=Math.hypot(q.cx-h.x,q.cy-h.y)/dt/Hh; const k=1-Math.exp(-dt*TAU*(2.4+9*v)); h.x=lerp(h.x,q.cx,k); h.y=lerp(h.y,q.cy,k); h.bx=lerp(h.bx,q.bx,k); h.by=lerp(h.by,q.by,k); h.s=lerp(h.s,q.s,1-Math.exp(-dt*(9+20*v)));
+    let da=q.ang-h.ang; da=Math.atan2(Math.sin(da),Math.cos(da)); h.ang+=da*(1-Math.exp(-dt*(10+60*Math.abs(da)))); }
+  h.seen=t; h.hist.push({t:mt,x:q.cx,y:q.cy,s:q.s}); while(h.hist.length&&mt-h.hist[0].t>260) h.hist.shift(); }
+// 最近 ~100 毫秒里手动得多快(画面高/秒)、变大得多快(每秒长几倍,往镜头冲就是正的)
+function motion(h){ const a=h.hist; if(a.length<2) return {vx:0,vy:0,g:0,sp:0}; const e=a[a.length-1]; let i=a.length-2; while(i>0&&e.t-a[i-1].t<=105) i--; const o=a[i],dt=Math.max(.016,(e.t-o.t)/1000); const vx=(e.x-o.x)/dt/Hh,vy=(e.y-o.y)/dt/Hh; return {vx,vy,g:Math.log(e.s/o.s)/dt,sp:Math.hypot(vx,vy)}; }
+function speed(h){ return motion(h).sp; }
+
+/* ============ 盘子 ============ */
+const STEP=TAU/N;
+const wheel={ rot:0, vel:0, idx:1, flap:0, flapV:0, bump:0, tickAt:0, run:0, dir:0, lastTick:0 }; wheel.rot=-wheel.idx*STEP;
+// 手重新出现时,不管手腕是什么角度,盘子都从刚才那个颜色接着转,不会一出现就跳好几格
+function stepWheel(dt){ const h=slot.wheel; if(h.show>.3&&h.on){ let cur=Math.round(wheel.rot/STEP)*STEP; const near=wheel.idxRot??cur; if(wheel.off==null) wheel.off=near-h.ang*CFG.wheelGain; const raw=h.ang*CFG.wheelGain+wheel.off;
+    let d=raw-near; d=Math.atan2(Math.sin(d),Math.cos(d)); if(Math.abs(d)>STEP*.62){ const n=Math.round(d/STEP); setColor(wheel.idxRot=near+n*STEP,Math.sign(n)); d-=n*STEP; } wheel.idxRot??=near; wheel.target=wheel.idxRot+d*.38;
+    ratchet(raw,performance.now()); }
+  else { wheel.target=wheel.idxRot??wheel.rot; wheel.tickAt=null; if(!h.on) wheel.off=null; }
+  const n=Math.max(1,Math.ceil(dt/.006)),q=dt/n; for(let i=0;i<n;i++){ wheel.vel+=((wheel.target-wheel.rot)*520-wheel.vel*34)*q; wheel.rot+=wheel.vel*q; wheel.flapV+=(-wheel.flap*900-wheel.flapV*26)*q; wheel.flap+=wheel.flapV*q; } wheel.bump*=Math.exp(-dt*16); }
+// 发条声:手每拧过 1/6 格响一下很轻的咔,同一个方向一直拧,音调一下比一下高;到格时(detent)另有一下更实的咔哒
+function ratchet(raw,now){ const g=STEP/6; if(wheel.tickAt==null){ wheel.tickAt=Math.round(raw/g)*g; return; } let d=raw-wheel.tickAt; d=Math.atan2(Math.sin(d),Math.cos(d));
+  let n=0; while(Math.abs(d)>=g&&n<4){ const s=Math.sign(d); wheel.tickAt+=s*g; d-=s*g; n++; if(s!==wheel.dir||now-wheel.lastTick>380) wheel.run=0; wheel.dir=s; wheel.run=Math.min(wheel.run+1,30); wheel.lastTick=now; click(wheel.run); } }
+function setColor(rot,dir){ const i=((Math.round(-rot/STEP)%N)+N)%N; if(i===wheel.idx) return; wheel.idx=i; wheel.flapV=-dir*15; wheel.bump=1; detent(); if(ball.level<1&&ball.to!==i) ball.from=ball.to; else ball.from=ball.to; ball.to=i; ball.level=0; did.turn=true; }
+
+/* ============ 球 ============ */
+const ball={ from:wheel.idx,to:wheel.idx,level:1,grow:0,ready:0,peak:0,armed:0,calm:true,spin:0 };
+const flying=[],splats=[],drips=[],beads=[]; const did={turn:false,toss:false};
+function stepBall(dt,t){ const h=slot.ball; ball.level=Math.min(1,ball.level+dt/.28); if(t>ball.ready&&h.on) ball.grow=Math.min(1,ball.grow+dt/.22); 
+  if(!h.hist.length) return; const m=motion(h), gone=(t-h.seen)*TS; const score=m.sp+.75*Math.max(0,m.g); dbg.score=score; dbg.g=m.g;
+  if(score<.9&&gone<80) ball.calm=true;
+  if(ball.grow<.7||!ball.calm) { ball.armed=0; return; }
+  if(!ball.armed&&score>CFG.throwScore&&m.g>-.9&&gone<160){ ball.armed=t; ball.peak=score; ball.m=m; }
+  else if(ball.armed){ if(score>=ball.peak&&m.g>-.9){ ball.peak=score; ball.m=m; }
+    // 手开始减速、或者糊到认不出来了,就是松手的那一下
+    if(score<ball.peak*.82||gone>70||t-ball.armed>150) toss(h.bx??h.x,h.by??h.y,ball.m,h.s,t); } }
+function toss(x,y,m,s,t){ ball.armed=0; ball.calm=false; ball.grow=0; ball.ready=t+CFG.cooldown*1000; did.toss=true;
+  const sp=Math.min(m.sp,4.5), k=m.sp>.01?sp/m.sp:0; const margin=.12; const lx=clamp(x/W+m.vx*k*Hh/W*.15+rnd(-.02,.02),margin*Hh/W,1-margin*Hh/W)*W, ly=clamp(y/Hh+m.vy*k*.11+rnd(-.02,.02),.13,.8)*Hh;
+  const power=clamp((m.sp+.75*Math.max(0,m.g))/4,.55,1.35); flying.push({x0:x,y0:y,x1:lx,y1:ly,r0:s*CFG.ballSize,r1:Math.max(Hh*.105,s*CFG.ballSize*1.5),t:0,T:CFG.flight*lerp(1.12,.88,(power-.55)/.8),c:ball.to,power,ang:Math.atan2(ly-y,lx-x),spin:rnd(0,6),bead:0,arc:CFG.arc*Hh*rnd(.9,1.1)}); ball.from=ball.to; ball.level=1; whoosh(x/W); }
+// 有纵深的抛物线:位置按透视走,越近越大
+function at(f,u){ const z1=f.r0/f.r1, z=lerp(1,z1,u); return {x:(f.x0*(1-u)+f.x1*z1*u)/z, y:(f.y0*(1-u)+f.y1*z1*u)/z-f.arc*4*u*(1-u), r:f.r0/z}; }
+function stepFly(dt){ for(let i=flying.length-1;i>=0;i--){ const f=flying[i]; f.t+=dt; const u=Math.min(1,f.t/f.T); f.spin+=dt*9; while(f.bead<u){ const b=at(f,f.bead); beads.push({x:b.x+rnd(-.12,.12)*b.r,y:b.y+rnd(-.12,.12)*b.r,r:b.r*rnd(.13,.24),c:f.c,life:0,vy:0}); f.bead+=.045; }
+    if(u>=1){ flying.splice(i,1); hit(f); } }
+  for(let i=beads.length-1;i>=0;i--){ const b=beads[i]; b.life+=dt; if(b.life>.35){ b.vy+=Hh*1.5*dt; b.y+=b.vy*dt; } if(b.life>.85) beads.splice(i,1); } }
+let shake=0,shakeA=0;
+function hit(f){ const R=Hh*CFG.splat*f.power*rnd(.92,1.1); const F=[],D=[]; const off=rnd(0,TAU);
+  // 糊在玻璃上的一大摊:7 到 9 条短舌头,顺着扔的方向长一点;近处一些小点。不要炸成刺猬(她 12-16 说像炸球)
+  const nf=7+(Math.random()*3|0); for(let i=0;i<18;i++){ if(i>=nf){ F.push(0,0,0,0); continue; } const a=off+i/nf*TAU+rnd(-.3,.3), bias=1+.35*Math.max(0,Math.cos(a-f.ang)); F.push(a,rnd(.56,.86)*bias,rnd(.05,.085),rnd(.06,.095)); }
+  for(let i=0;i<26;i++){ if(i>=14){ D.push(0,0,0,0); continue; } const a=Math.random()<.4?f.ang+rnd(-.6,.6):rnd(0,TAU); const q=Math.pow(Math.random(),1.4); D.push(a,lerp(.78,1.3,q),lerp(.05,.016,q)*rnd(.7,1.2),rnd(.05,.5)); }
+  splats.push({x:f.x1,y:f.y1,R,F,D,c:f.c,t:0,seed:rnd(0,50)}); shake=1; shakeA=f.ang; splash(f.x1/W,f.power); }
+function stepSplats(dt){ for(let i=splats.length-1;i>=0;i--){ const s=splats[i]; s.t+=dt/.34; if(s.t>=1){ s.t=1; drawSplat(base,s); splats.splice(i,1); spawnDrips(s); } } shake*=Math.exp(-dt*14); }
+function spawnDrips(s){ const c=[]; for(let i=0;i<18;i++){ const a=s.F[i*4],l=s.F[i*4+1]; if(Math.sin(a)>.15) c.push({x:s.x+Math.cos(a)*l*s.R,y:s.y+Math.sin(a)*l*s.R,r:s.F[i*4+3]*s.R*.8}); } c.push({x:s.x+rnd(-.2,.2)*s.R,y:s.y+.3*s.R,r:.055*s.R}); c.sort(()=>Math.random()-.5);
+  for(const q of c.slice(0,3+(Math.random()*3|0))) drips.push({x:q.x,y0:q.y,y:q.y,r:q.r*rnd(.55,.85),len:s.R*rnd(.35,1.7),go:0,v:0,wait:rnd(0,.7),c:s.c}); }
+// 往下流:整条一次画出来(上细下粗,底下挂一颗珠),流完才印到玻璃上。逐帧印一小段会留下一圈圈接缝
+function stepDrips(dt){ for(let i=drips.length-1;i>=0;i--){ const d=drips[i]; if((d.wait-=dt)>0) continue; const k=d.go/d.len; d.v=lerp(d.v,Hh*.17*(1-k)*(1-k)*(d.r/(Hh*.009)),1-Math.exp(-dt*5)); const dy=d.v*dt; d.y+=dy; d.go+=dy; if(k>.93||d.y>Hh+30){ into(base,()=>drawDrip(d)); drips.splice(i,1); } } }
+function drawDrip(d){ const m=(d.y0+d.y)/2,hr=(d.y-d.y0)/2+d.r*2+3; draw('drip',[d.x-d.r*2-3,m-hr,d.r*4+6,hr*2],{uA:[d.x,d.y0],uB:[d.x,d.y],uR0:d.r*.62,uR:d.r*.9,uCol:COL[d.c]}); draw('drip',box(d.x,d.y,d.r*2+3),{uA:[d.x,d.y-d.r*.9],uB:[d.x,d.y],uR0:d.r*1.22,uR:d.r*1.22,uCol:COL[d.c]}); }
+const box=(x,y,r)=>[x-r,y-r,r*2,r*2];
+function into(b,fn){ gl.bindFramebuffer(gl.FRAMEBUFFER,b.f); gl.viewport(0,0,W,Hh); fn(); }
+function drawSplat(b,s){ into(b,()=>draw('splat',box(s.x,s.y,s.R*2.1),{uC:[s.x,s.y],uR:s.R,uT:clamp(s.t,.02,1),uSeed:s.seed,uCol:COL[s.c],uF:s.F,uD:s.D})); }
+/* 刮水器:从左到右把玻璃擦干净 */
+let wipe=-1; function startWipe(){ if(wipe<0){ wipe=0; swipe(); } }
+function stepWipe(dt){ if(wipe<0) return; const a=ease(wipe)*W; wipe+=dt/.55; const b=ease(Math.min(1,wipe))*W; gl.bindFramebuffer(gl.FRAMEBUFFER,base.f); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(a)-2,0,Math.ceil(b-a)+4,Hh); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); for(let i=drips.length-1;i>=0;i--) if(drips[i].x<b) drips.splice(i,1); if(wipe>=1) wipe=-1; }
+const ease=x=>x*x*(3-2*x);
+
+/* ============ 声音:点一下页面才会响 ============ */
+let ac=null,master=null,recDest=null,nbuf=null; const mute=qs.has('mute');
+function audio(){ if(ac||mute) return; ac=new AudioContext(); master=ac.createGain(); master.gain.value=.8; master.connect(ac.destination); nbuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+function nz(t,dur,type,f0,f1,q,vol,pan,att=.002){ const s=ac.createBufferSource(); s.buffer=nbuf; const f=ac.createBiquadFilter(); f.type=type; f.Q.value=q; f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+dur); const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dur); const p=ac.createStereoPanner(); p.pan.value=clamp(pan*2-1,-.8,.8); s.connect(f).connect(g).connect(p).connect(master); s.start(t,Math.random()); s.stop(t+dur+.02); }
+function ping(t,f,dur,vol){ const o=ac.createOscillator(),g=ac.createGain(); o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.01); }
+function click(run){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(run,24)/24); nz(t,.012,'bandpass',3000*up,2200*up,6,.22,.25,.0006); ping(t,1900*up,.018,.05); }
+function detent(){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(wheel.run,24)/24); nz(t,.03,'bandpass',1500*up,700,2.5,.5,.25,.0008); ping(t,620*up,.045,.14); nz(t+.004,.05,'lowpass',500,120,.7,.35,.25,.001); }
+function whoosh(x){ if(!ac) return; nz(ac.currentTime,.34,'bandpass',420,1500,1.1,.16,x,.09); }
+function splash(x,p){ if(!ac) return; const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(); o.frequency.setValueAtTime(170,t); o.frequency.exponentialRampToValueAtTime(52,t+.11); g.gain.setValueAtTime(.7*p,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16); o.connect(g).connect(master); o.start(t); o.stop(t+.18); nz(t,.13,'lowpass',3800,500,.6,.75*p,x); nz(t+.03,.24,'bandpass',1500,420,1.6,.28*p,x,.02); for(let i=0;i<5;i++) nz(t+.07+Math.random()*.2,.03,'bandpass',rnd(900,2300),500,5,.15,x+rnd(-.2,.2)); }
+function swipe(){ if(ac) nz(ac.currentTime,.5,'bandpass',700,1900,2.2,.2,.5,.12); }
+
+/* ============ 每一帧 ============ */
+const dbg={score:0,g:0,fps:0,hz:0}; let last=0,TS=1;   // TS:视频放慢测试时的倍率,真摄像头永远是 1
+function frame(now){ requestAnimationFrame(frame); step(Math.min(.05,(now-last)/1000||.016),now); last=now; }
+function step(dt,now){ if(!base) return; pump(now); if(sim) sim(now);
+  for(const k of ['wheel','ball']){ const h=slot[k]; h.on=now-h.seen<(k==='ball'?450:700); h.show=clamp(h.show+(h.on?dt/.18:-dt/.22),0,1); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  stepWheel(dt); stepBall(dt,now); stepFly(dt); stepDrips(dt); stepSplats(dt); stepWipe(dt);
+  let src=base; if(splats.length||drips.length){ src=live; gl.disable(gl.BLEND); into(live,()=>draw('copy',[0,0,W,Hh],{tC:base.c,tH:base.h})); gl.enable(gl.BLEND); for(const s of splats) drawSplat(live,s); into(live,()=>{ for(const d of drips) if(d.wait<=0) drawDrip(d); }); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,W,Hh); gl.disable(gl.BLEND); const sk=shake*Hh*.009;
+  draw('scene',[0,0,W,Hh],{tV:vtex[front],tC:src.c,tH:src.h,uCrop:crop,uMir:mirror?1:0,uHas:hasVideo?1:0,uShake:[Math.cos(shakeA)*sk*Math.cos(now*.09),Math.sin(now*.11)*sk]}); gl.enable(gl.BLEND);
+  const w=slot.wheel,b=slot.ball;
+  if(w.show>0){ const e=1-Math.pow(1-w.show,3),R=w.s*CFG.wheelSize*lerp(.55,1,e),cx=w.x+Math.sin(w.ang)*w.s*.28,cy=w.y-Math.cos(w.ang)*w.s*.28; const bz=wheel.bump*R*.012; draw('wheel',box(cx,cy,R*1.42),{uC:[cx+Math.sin(performance.now()*.9)*bz,cy],uR:R*(1+wheel.bump*.012),uRot:wheel.rot,uAlpha:e,uFlap:wheel.flap,uSel:wheel.idx,uBump:wheel.bump,uP:COL.flat()}); }
+  for(const d of beads){ const k=1-smooth(.35,.85,d.life); if(k>0) draw('ball',box(d.x,d.y,d.r*1.2+2),{uC:[d.x,d.y],uR:Math.max(1,d.r*lerp(.4,1,k)),uSpin:0,uLevel:1,uAlpha:k,uFlat:1,uTime:0,uCol:COL[d.c],uCol2:COL[d.c]}); }
+  if(b.show>0&&ball.grow>0){ const g=ball.grow,pop=g<1?1-Math.pow(1-g,3)*Math.cos(g*7):1,R=b.s*CFG.ballSize*pop; ball.spin=b.ang; if(R>2) draw('ball',box(b.bx,b.by,R*1.5),{uC:[b.bx,b.by],uR:R,uSpin:ball.spin,uLevel:ball.level,uAlpha:b.show,uFlat:0,uTime:now/1000,uCol:COL[ball.from],uCol2:COL[ball.to]}); }
+  for(const f of flying){ const q=at(f,Math.min(1,f.t/f.T)); draw('ball',box(q.x,q.y,q.r*1.5),{uC:[q.x,q.y],uR:q.r,uSpin:f.spin,uLevel:1,uAlpha:1,uFlat:0,uTime:0,uCol:COL[f.c],uCol2:COL[f.c]}); }
+  say(now); }
+const smooth=(a,b,x)=>{ x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
+let said='',doneAt=0; function say(now){ let s=''; if(err) s=err; else if(!ready) s='loading the hand tracker…'; else if(did.turn&&did.toss){ doneAt||=now; if(now-doneAt<2500) s='nice. now cover the whole screen'; } else if(!slot.wheel.on&&!slot.ball.on) s='show me both hands'; else if(!did.turn) s=slot.wheel.on?'twist your left wrist to pick a color':'left hand up, that one holds the colors'; else s=slot.ball.on?'throw it at the screen':'right hand up, that one holds the ball'; if(s!==said){ said=s; hint.textContent=s; hint.style.opacity=s?1:0; } }
+
+/* ============ 摄像头和认手 ============ */
+let ready=false,err='',busy=false,vt=-1,hands=null,sim=null; const small=document.createElement('canvas'),sc=small.getContext('2d',{willReadFrequently:false});
+function grab(i){ gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,vtex[i]); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video); }
+// 送去认的那一帧,就是屏幕上显示的那一帧:结果回来才一起换上去,球和盘子就粘在手上
+function pump(now){ if(sim||video.readyState<2||!hands) return; if(!ready&&video.currentTime!==vt){ grab(front); hasVideo=true; setCrop(); }
+  if(busy||video.currentTime===vt) return; busy=true; vt=video.currentTime; TS=video.srcObject?1:video.playbackRate; const back=1-front,sent=performance.now(),mt=video.srcObject?sent:vt*1000; grab(back); const w=640,h=Math.round(640*video.videoHeight/video.videoWidth); if(small.height!==h||small.width!==w){ small.width=w; small.height=h; } sc.drawImage(video,0,0,w,h);
+  let got=null; hands.onResults(r=>{ got=r.multiHandLandmarks||[]; });
+  hands.send({image:small}).then(()=>{ setCrop(); front=back; hasVideo=true; ready=true; if(got) onHands(got,sent,mt); const n=performance.now(); dbg.hz=lerp(dbg.hz,1000/Math.max(1,n-(pump.l||n-33)),.1); dbg.ms=n-sent; pump.l=n; }).catch(e=>{ console.error('hands',e); }).finally(()=>{ busy=false; }); }
+async function start(){ if(window.Hands){ hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`}); hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.55,minTrackingConfidence:.5}); } else { err='could not load the hand tracker, check the internet and reload'; return; }
+  if(qs.get('src')){ mirror=!qs.has('nomirror'); video.src=qs.get('src'); video.loop=true; await video.play(); return; }
+  try{ video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},facingMode:'user'},audio:false}); await video.play(); }
+  catch(e){ console.warn(e); err='no camera here. move the mouse to hold the ball, scroll to turn the wheel, click to throw'; mouse(); } }
+/* 没有摄像头时用鼠标玩 */
+function mouse(){ ready=true; const m={x:W*.68,y:Hh*.55,px:W*.5,py:Hh*.4,a:0}; const pos=e=>{ const r=out.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*Hh]; };
+  addEventListener('pointermove',e=>{ [m.x,m.y]=pos(e); }); addEventListener('wheel',e=>{ m.a+=clamp(e.deltaY,-40,40)*.0022; },{passive:true});
+  addEventListener('pointerdown',e=>{ if(e.target.closest('#keys')) return; [m.x,m.y]=pos(e); const s=Hh*.15; if(ball.grow>=.7) toss(m.x,m.y+Hh*.06,{vx:(m.x-W/2)/Hh*-.6,vy:-1.4,g:3,sp:2},s*.8,performance.now()); });
+  sim=now=>{ const s=Hh*.14; for(const [h,x,y,a] of [[slot.wheel,Math.max(s*1.6,W*.2),Hh*.6,m.a],[slot.ball,m.x,m.y,0]]){ h.seen=now; h.x=h.bx=x; h.y=h.by=y; h.s=s; h.ang=a; h.hist.length=0; } }; }
+
+/* ============ 录屏和按键 ============ */
+let rec=null; function record(){ if(rec){ rec.stop(); return; } const st=out.captureStream(30); if(ac){ recDest=ac.createMediaStreamDestination(); master.connect(recDest); recDest.stream.getAudioTracks().forEach(t=>st.addTrack(t)); }
+  const type=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)); rec=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:16e6}); const c=[]; rec.ondataavailable=e=>e.data.size&&c.push(e.data); rec.onstop=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(c,{type})); a.download='paint-toss.'+(type.includes('mp4')?'mp4':'webm'); a.click(); rec=null; $('rec').style.display='none'; }; rec.start(); $('rec').style.display='block'; }
+function key(k){ if(k==='c') startWipe(); else if(k==='p'){ portrait=!portrait; layout(); } else if(k==='r') record(); else if(k==='h') document.body.classList.toggle('clean'); else if(k==='-') CFG.throwScore=Math.min(5,CFG.throwScore+.2); else if(k==='='||k==='+') CFG.throwScore=Math.max(.8,CFG.throwScore-.2); }
+addEventListener('keydown',e=>{ audio(); if(!e.metaKey&&!e.ctrlKey&&!e.repeat) key(e.key.toLowerCase()); }); addEventListener('pointerdown',audio);
+$('keys').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ key(b.dataset.k); b.blur(); } });
+addEventListener('resize',layout); addEventListener('contextmenu',e=>e.preventDefault());
+window.pt={slot,wheel,ball,flying,splats,drips,beads,dbg,CFG,onHands,toss,step,key,hit,size:()=>[W,Hh],setSim:f=>{ sim=f; ready=true; }};
+layout(); if(!qs.has('test')) start(); requestAnimationFrame(frame);
+</script></body></html>
