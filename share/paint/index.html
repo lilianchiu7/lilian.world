@@ -31,7 +31,9 @@ video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
 /* ============ 可以调的数,都在这里 ============ */
 // 她 2026-12-16 23:49 给的圆点图取色,23:52 去掉芥末黄 #E9AA3C,留 6 个,顺时针:深酒红 · 橘红 · 柠檬黄 · 绿 · 蓝 · 粉
 // 上一套(23:44 的 6 个 Pantone):'#A9C3A5','#EA582A','#8E003F','#D85E8E','#FEDA63','#BAD5E8'
-const PAINT = ['#6E1617','#E25332','#DFF156','#4BA554','#3D7AC1','#E574B5'];
+// 2026-12-17 00:33 她说圆点那套不太好看,换回 Pantone 这套试试。圆点那套:'#6E1617','#E25332','#DFF156','#4BA554','#3D7AC1','#E574B5'
+// 顺时针:Pastel Green · Golden Poppy · Celebration · Sangria Sunset · Lemon Drop · Nantucket Breeze
+const PAINT = ['#A9C3A5','#EA582A','#8E003F','#D85E8E','#FEDA63','#BAD5E8'];
 const N = PAINT.length;
 const CFG = {
   wheelGain: 1.1,       // 手拧 1 度,盘子转几度。一格 60 度,手拧大约 55 度换一格(12-17 她两次说太敏感,原来是 4)
@@ -224,9 +226,12 @@ const STEP=TAU/N;
 const wheel={ rot:0, vel:0, idx:1, bump:0, flap:0, flapV:0, tickAt:null, run:0, dir:0, lastTick:0, off:null, target:0 }; wheel.rot=wheel.target=-wheel.idx*STEP; wheel.selC=COL[wheel.idx].slice();
 // 手重新出现时从当前颜色接着转,不跳格。手的角度是目标;每一格附近被吸住(段落感),过了半格才落进下一格;盘子跟手慢半拍(阻尼)
 function stepWheel(dt){ const h=slot.wheel, now=performance.now();
-  if(h.show>.3&&h.on){ if(wheel.off==null) wheel.off=wheel.rot-h.ang*CFG.wheelGain; const raw=h.ang*CFG.wheelGain+wheel.off;
-    const k=Math.round(raw/STEP)*STEP, d=(raw-k)/(STEP/2); wheel.target=k+Math.sign(d)*Math.pow(Math.abs(d),2.4)*STEP/2; ratchet(raw,now); }
-  else { wheel.target=Math.round(wheel.rot/STEP)*STEP; wheel.tickAt=null; if(!h.on) wheel.off=null; }
+  // 棘轮(ratchet,12-17 她定):手逆时针拧,盘子跟着转;手顺时针往回,盘子不动,只有棘爪咔咔轻响,然后接着往前拧
+  if(h.show>.3&&h.on){ if(wheel.hLast==null){ wheel.hLast=h.ang; wheel.drive=Math.round(wheel.rot/STEP)*STEP; wheel.back=0; }
+    const d=h.ang-wheel.hLast; wheel.hLast=h.ang;
+    if(d<0) wheel.drive+=d*CFG.wheelGain; else { wheel.back+=d; if(wheel.back>STEP/7){ wheel.back=0; pawl(); } }
+    const raw=wheel.drive, k=Math.round(raw/STEP)*STEP, e=(raw-k)/(STEP/2); wheel.target=k+Math.sign(e)*Math.pow(Math.abs(e),2.4)*STEP/2; ratchet(raw,now); }
+  else { wheel.target=Math.round(wheel.rot/STEP)*STEP; wheel.tickAt=null; if(!h.on) wheel.hLast=null; }
   const n=Math.max(1,Math.ceil(dt/.006)),q=dt/n,w=CFG.wheelStiff; for(let i=0;i<n;i++){ wheel.vel+=((wheel.target-wheel.rot)*w*w-wheel.vel*1.8*w)*q; wheel.rot+=wheel.vel*q; wheel.flapV+=(-wheel.flap*900-wheel.flapV*26)*q; wheel.flap+=wheel.flapV*q; }
   const i=((Math.round(-wheel.rot/STEP)%N)+N)%N; if(i!==wheel.idx) setColor(i);
   wheel.bump*=Math.exp(-dt*14); const kc=1-Math.exp(-dt*12); for(let j=0;j<3;j++) wheel.selC[j]=lerp(wheel.selC[j],COL[wheel.idx][j],kc); }
@@ -296,6 +301,7 @@ function audio(){ if(ac||mute) return; ac=new AudioContext(); master=ac.createGa
 function nz(t,dur,type,f0,f1,q,vol,pan,att=.002){ const s=ac.createBufferSource(); s.buffer=nbuf; const f=ac.createBiquadFilter(); f.type=type; f.Q.value=q; f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+dur); const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dur); const p=ac.createStereoPanner(); p.pan.value=clamp(pan*2-1,-.8,.8); s.connect(f).connect(g).connect(p).connect(master); s.start(t,Math.random()); s.stop(t+dur+.02); }
 function ping(t,f,dur,vol){ const o=ac.createOscillator(),g=ac.createGain(); o.type='triangle'; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.01); }
 function click(run){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(run,24)/24); nz(t,.012,'bandpass',3000*up,2200*up,6,.36,.25,.0006); ping(t,1900*up,.018,.08); }
+function pawl(){ if(!ac) return; const t=ac.currentTime; nz(t,.008,'bandpass',4300,3200,8,.14,.25,.0005); }
 function detent(){ if(!ac) return; const t=ac.currentTime,up=Math.pow(2,Math.min(wheel.run,24)/24); nz(t,.03,'bandpass',1500*up,700,2.5,.7,.25,.0008); ping(t,620*up,.045,.14); nz(t+.004,.05,'lowpass',500,120,.7,.35,.25,.001); }
 function whoosh(x){ if(!ac) return; nz(ac.currentTime,.34,'bandpass',420,1500,1.1,.16,x,.09); }
 function splash(x,p){ if(!ac) return; const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(); o.frequency.setValueAtTime(170,t); o.frequency.exponentialRampToValueAtTime(52,t+.11); g.gain.setValueAtTime(.7*p,t); g.gain.exponentialRampToValueAtTime(.0001,t+.16); o.connect(g).connect(master); o.start(t); o.stop(t+.18); nz(t,.13,'lowpass',3800,500,.6,.75*p,x); nz(t+.03,.24,'bandpass',1500,420,1.6,.28*p,x,.02); for(let i=0;i<5;i++) nz(t+.07+Math.random()*.2,.03,'bandpass',rnd(900,2300),500,5,.15,x+rnd(-.2,.2)); }
@@ -338,7 +344,7 @@ async function start(){ if(window.Hands){ hands=new Hands({locateFile:f=>`https:
   catch(e){ console.warn(e); err='no camera here: move the mouse to carry the paint, scroll to turn the dial, click to fling'; mouse(); } }
 /* 没有摄像头时用鼠标玩 */
 function mouse(){ ready=true; const m={x:W*.68,y:Hh*.55,px:W*.5,py:Hh*.4,a:0}; const pos=e=>{ const r=out.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*Hh]; };
-  addEventListener('pointermove',e=>{ [m.x,m.y]=pos(e); }); addEventListener('wheel',e=>{ m.a+=clamp(e.deltaY,-40,40)*.0022; },{passive:true});
+  addEventListener('pointermove',e=>{ [m.x,m.y]=pos(e); }); addEventListener('wheel',e=>{ m.a-=Math.abs(clamp(e.deltaY,-40,40))*.0022; },{passive:true});
   addEventListener('pointerdown',e=>{ if(e.target.closest('#card')) return; [m.x,m.y]=pos(e); const s=Hh*.15; if(ball.grow>=.7) toss(m.x,m.y+Hh*.06,{vx:(m.x-W/2)/Hh*-.6,vy:-1.4,g:3,sp:2},Hh*.22,performance.now()); });
   sim=now=>{ const s=Hh*.14; for(const [h,x,y,a] of [[slot.wheel,Math.max(s*1.6,W*.2),Hh*.6,m.a],[slot.ball,m.x,m.y,0]]){ h.seen=now; h.x=h.bx=h.kx=x; h.y=h.by=h.ky=y; h.s=s; h.kr=Hh*.1; h.ang=a; h.hist.length=0; } }; }
 
