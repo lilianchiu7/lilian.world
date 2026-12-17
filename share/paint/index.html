@@ -36,11 +36,11 @@ const N = PAINT.length;
 const CFG = {
   wheelGain: 1.1,       // 手拧 1 度,盘子转几度。一格 60 度,手拧大约 55 度换一格(12-17 她两次说太敏感,原来是 4)
   wheelStiff: 16,       // 盘子跟手的快慢,越小越沉、越有阻尼
-  wheelMax: 0.11,       // 盘子最大多大(画面高的比例),凑近镜头也不会变成一大张
+  wheelMax: 0.19,       // 盘子最大多大(画面高的比例),凑近镜头也不会变成一大张
   ballSize: 0.42,       // 手心那摊颜料的半径 = 手掌长 × 这个
   throwScore: 2.6,      // 扔的门槛,越小越容易扔出去。键盘 - 和 = 可以当场调
   throwGrow: 1.1,       // 手往镜头冲:0.1 秒里至少变大约 11% 才算在扔(12-17 她说还没抛就扔出去了)
-  flight: 0.62,         // 球飞多久(秒)
+  flight: 0.4,          // 泼出去飞多久(秒),12-17 她说反应慢,原来 0.62
   arc: 0.2,             // 抛物线拱多高(画面高的比例)
   splat: 0.15,          // 砸开多大(画面高的比例),再乘上你离镜头多近、扔得多用力
   cooldown: 0.5         // 扔完至少多久手里才会重新聚出一团
@@ -101,7 +101,8 @@ void main(){ vec2 q=(px+uShake)/uRes; vec2 e=1./uRes; vec2 u=vec2(q.x,1.-q.y); v
     vec3 c=mix(body,glass,T);
     float rim=smoothstep(.2,.0,D)*smoothstep(.15,.6,p.a); c*=1.-.16*rim;
     c=mix(c,c*thru*1.5,.12*curve);
-    vec3 L=normalize(vec3(-.4,-.6,.7)); c+=vec3(.8)*pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.),40.)*curve;
+    float sl=smoothstep(.03,.3,length(gr)); vec3 L=normalize(vec3(-.4,-.6,.7)),L2=normalize(vec3(.55,-.3,.75)); float r1=max(dot(reflect(-L,n),vec3(0,0,1)),0.),r2=max(dot(reflect(-L2,n),vec3(0,0,1)),0.);
+    c+=vec3(1.)*(pow(r1,70.)*1.2*sl+pow(r2,90.)*.6*sl+pow(r1,9.)*.08*sl);   // 湿颜料的亮点:小而锐,只在有起伏的地方(12-17 她说一点反光都没有,太假)
     v=mix(v,c,p.a*mix(.93,1.,1.-T)); }
   o=vec4(v,1); }`,
 // 砸开的那一下
@@ -134,7 +135,7 @@ void main(){ vec2 p=(px-uC)/uR; vec2 dd=length(uDir)>.01?normalize(uDir):vec2(1,
   vec3 c=mix(uCol,uCol2,m);
   vec3 Ld=normalize(vec3(-.45,-.7,.6)); float d=max(dot(n,Ld),0.);
   vec3 s=c*(.7+.36*d); s*=1.-.16*pow(1.-n.z,2.);
-  s+=vec3(1.)*pow(max(dot(reflect(-Ld,n),vec3(0,0,1)),0.),14.)*.16;     // 一层很薄的湿光
+  s+=vec3(1.)*(pow(max(dot(reflect(-Ld,n),vec3(0,0,1)),0.),40.)*.7+pow(max(dot(reflect(-Ld,n),vec3(0,0,1)),0.),8.)*.08);     // 湿的:一个小而亮的高光
   float fm=1.; for(int i=0;i<5;i++) fm=min(fm,smoothstep(uFw*.55,uFw*1.15,seg(px,uSeg[i])));
   float a=A*uAlpha*fm; o=vec4(s*a,a); }`,
 // 白瓷调色盘 + 指针(12-17 她说这版比深色玻璃那版好看,换回来;只改了大小和手指盖在前面)
@@ -253,14 +254,19 @@ function stepBall(dt,t){ const h=slot.ball; ball.level=Math.min(1,ball.level+dt/
   if(!ball.armed&&score>CFG.throwScore&&m.g>CFG.throwGrow&&m.sp>.6&&m.n>=3&&gone<160){ /* 往镜头冲 + 移动得快 + 连续好几帧都是这样 */ ball.armed=t; ball.peak=score; ball.m=m; }
   else if(ball.armed){ if(score>=ball.peak&&m.g>-.9){ ball.peak=score; ball.m=m; }
     // 手开始减速、或者糊到认不出来了,就是松手的那一下
-    if(score<ball.peak*.82||gone>70||t-ball.armed>150) toss(h.x,h.y,ball.m,h.s,t); } }
+    if(score<ball.peak*.85||gone>70||t-ball.armed>90) toss(h.x,h.y,ball.m,h.s,t); } }
 function toss(x,y,m,s,t){ dbg.throws=(dbg.throws||0)+1; ball.armed=0; ball.calm=false; ball.grow=0; ball.ready=t+CFG.cooldown*1000; did.toss=true;
   const sp=Math.min(m.sp,4.5), k=m.sp>.01?sp/m.sp:0; const margin=.12; const lx=clamp(x/W+m.vx*k*Hh/W*.15+rnd(-.02,.02),margin*Hh/W,1-margin*Hh/W)*W, ly=clamp(y/Hh+m.vy*k*.11+rnd(-.02,.02),.13,.8)*Hh;
-  const power=clamp((m.sp+.75*Math.max(0,m.g))/4,.55,1.35); flying.push({s,x0:x,y0:y,x1:lx,y1:ly,r0:s*CFG.ballSize,r1:Math.max(Hh*.105,s*CFG.ballSize*1.5),t:0,T:CFG.flight*lerp(1.12,.88,(power-.55)/.8),c:ball.to,power,ang:Math.atan2(ly-y,lx-x),spin:rnd(0,6),bead:0,arc:CFG.arc*Hh*rnd(.9,1.1)}); ball.from=ball.to; ball.level=1; whoosh(x/W); }
+  const power=clamp((m.sp+.75*Math.max(0,m.g))/4,.55,1.35), r0=s*CFG.ballSize, r1=Math.max(Hh*.105,r0*1.5), T=CFG.flight*lerp(1.12,.88,(power-.55)/.8), ang=Math.atan2(ly-y,lx-x), arc=CFG.arc*Hh*rnd(.9,1.1);
+  // 泼出去的不是一颗球:一大坨在前面,周围带着一把大大小小的滴,散开着一起飞(12-17 她说一坨单独飞像屎)
+  flying.push({s,x0:x,y0:y,x1:lx,y1:ly,r0,r1,t:0,T,c:ball.to,power,ang,main:true,bead:0,arc});
+  for(let i=0;i<22;i++){ const q=Math.pow(Math.random(),.6), k=lerp(.24,.035,q), a=Math.random()<.6?ang+rnd(-.9,.9):rnd(0,TAU), sp=Hh*lerp(.06,.34,Math.pow(Math.random(),.7))*(.7+.5*power), d=rnd(-.05,.09);
+    flying.push({s,x0:x+rnd(-.25,.25)*r0,y0:y+rnd(-.25,.25)*r0,x1:lx+Math.cos(a)*sp,y1:ly+Math.sin(a)*sp,r0:r0*k,r1:r1*k,t:-Math.max(0,d)*T,T:T*(1+d*.6),c:ball.to,power,ang,main:false,bead:1,arc:arc*rnd(.7,1.3)}); }
+  ball.from=ball.to; ball.level=1; whoosh(x/W); }
 // 有纵深的抛物线:位置按透视走,越近越大
 function at(f,u){ const z1=f.r0/f.r1, z=lerp(1,z1,u); return {x:(f.x0*(1-u)+f.x1*z1*u)/z, y:(f.y0*(1-u)+f.y1*z1*u)/z-f.arc*4*u*(1-u), r:f.r0/z}; }
-function stepFly(dt){ for(let i=flying.length-1;i>=0;i--){ const f=flying[i]; f.t+=dt; const u=Math.min(1,f.t/f.T); f.spin+=dt*9; while(f.bead<u){ const b=at(f,f.bead); beads.push({x:b.x+rnd(-.4,.4)*b.r,y:b.y+rnd(-.4,.4)*b.r,r:b.r*Math.pow(Math.random(),1.8)*.32+b.r*.04,c:f.c,life:0,vy:0}); f.bead+=rnd(.015,.05); }
-    if(u>=1){ flying.splice(i,1); hit(f); } }
+function stepFly(dt){ for(let i=flying.length-1;i>=0;i--){ const f=flying[i]; f.t+=dt; if(f.t<0) continue; const u=Math.min(1,f.t/f.T); while(f.main&&f.bead<u){ const b=at(f,f.bead); beads.push({x:b.x+rnd(-.4,.4)*b.r,y:b.y+rnd(-.4,.4)*b.r,r:b.r*Math.pow(Math.random(),1.8)*.32+b.r*.04,c:f.c,life:0,vy:0}); f.bead+=rnd(.03,.07); }
+    if(u>=1){ flying.splice(i,1); f.main?hit(f):dot(f); } }
   for(let i=beads.length-1;i>=0;i--){ const b=beads[i]; b.life+=dt; if(b.life>.35){ b.vy+=Hh*1.5*dt; b.y+=b.vy*dt; } if(b.life>.85) beads.splice(i,1); } }
 let shake=0,shakeA=0;
 function hit(f){ const R=Hh*CFG.splat*Math.pow(clamp(f.s/(Hh*.22),.5,2),.85)*clamp(f.power,.8,1.25); /* 离镜头越近(手越大)、扔得越用力,砸开越大 */ const F=[],D=[]; const off=rnd(0,TAU);
@@ -268,7 +274,9 @@ function hit(f){ const R=Hh*CFG.splat*Math.pow(clamp(f.s/(Hh*.22),.5,2),.85)*cla
   const nf=7+(Math.random()*3|0); for(let i=0;i<18;i++){ if(i>=nf){ F.push(0,0,0,0); continue; } const a=off+i/nf*TAU+rnd(-.3,.3), bias=1+.35*Math.max(0,Math.cos(a-f.ang)); F.push(a,rnd(.56,.86)*bias,rnd(.05,.085),rnd(.06,.095)); }
   for(let i=0;i<26;i++){ if(i>=14){ D.push(0,0,0,0); continue; } const a=Math.random()<.4?f.ang+rnd(-.6,.6):rnd(0,TAU); const q=Math.pow(Math.random(),1.4); D.push(a,lerp(.78,1.3,q),lerp(.05,.016,q)*rnd(.7,1.2),rnd(.05,.5)); }
   splats.push({x:f.x1,y:f.y1,R,F,D,c:f.c,t:0,seed:rnd(0,50)}); shake=1; shakeA=f.ang; splash(f.x1/W,f.power); }
-function stepSplats(dt){ for(let i=splats.length-1;i>=0;i--){ const s=splats[i]; s.t+=dt/.34; if(s.t>=1){ s.t=1; drawSplat(base,s); splats.splice(i,1); spawnDrips(s); } } shake*=Math.exp(-dt*14); }
+const Z18=new Array(72).fill(0),Z26=new Array(104).fill(0);
+function dot(f){ const R=f.r1*rnd(1.6,2.2); splats.push({x:f.x1,y:f.y1,R,F:Z18,D:Z26,c:f.c,t:.35,seed:rnd(0,50),small:true}); }
+function stepSplats(dt){ for(let i=splats.length-1;i>=0;i--){ const s=splats[i]; s.t+=dt/(s.small?.1:.2); if(s.t>=1){ s.t=1; drawSplat(base,s); splats.splice(i,1); if(!s.small||(s.R>Hh*.03&&Math.random()<.35)) spawnDrips(s); } } shake*=Math.exp(-dt*11);   /* 糊开快一倍:原来 0.34 秒 */ }
 function spawnDrips(s){ const c=[]; for(let i=0;i<18;i++){ const a=s.F[i*4],l=s.F[i*4+1]; if(Math.sin(a)>.15) c.push({x:s.x+Math.cos(a)*l*s.R,y:s.y+Math.sin(a)*l*s.R,r:s.F[i*4+3]*s.R*.8}); } c.push({x:s.x+rnd(-.2,.2)*s.R,y:s.y+.3*s.R,r:.055*s.R}); c.sort(()=>Math.random()-.5);
   for(const q of c.slice(0,3+(Math.random()*3|0))) drips.push({x:q.x,y0:q.y,y:q.y,r:q.r*rnd(.55,.85),len:s.R*rnd(.35,1.7),go:0,v:0,wait:rnd(0,.7),c:s.c}); }
 // 往下流:整条一次画出来(上细下粗,底下挂一颗珠),流完才印到玻璃上。逐帧印一小段会留下一圈圈接缝
@@ -304,12 +312,12 @@ function step(dt,now){ if(!base) return; pump(now); if(sim) sim(now);
   // ① 底层:画面、盘子、手里的球、飞的球
   into(under,()=>{}); gl.disable(gl.BLEND); draw('video',[0,0,W,Hh],{tV:vtex[front],uCrop:crop,uMir:mirror?1:0,uHas:hasVideo?1:0}); gl.enable(gl.BLEND);
   const w=slot.wheel,b=slot.ball;
-  if(w.show>0){ const e=1-Math.pow(1-w.show,3),R=clamp(w.kr,Hh*.05,Hh*CFG.wheelMax)*lerp(.8,1,e); draw('wheel',box(w.kx,w.ky,R*1.42),{uC:[w.kx,w.ky],uR:R*(1+wheel.bump*.012),uRot:wheel.rot,uAlpha:e,uFlap:wheel.flap,uSel:wheel.idx,uBump:wheel.bump,uP:COL.flat(),uSeg:segs(w,[3,4,7,8,11,12,15,16,19,20]),uFw:fw(w)}); }
+  if(w.show>0){ /* 盘子在手掌上,盖住手掌,边沿到指尖;不再把手指画在前面(12-17 她说手透出来了、盘子太小) */ const e=1-Math.pow(1-w.show,3),R=clamp(Math.max(w.kr*1.05,w.s*.8),Hh*.07,Hh*CFG.wheelMax)*lerp(.8,1,e),cx=lerp(w.x,w.kx,.4),cy=lerp(w.y,w.ky,.4); draw('wheel',box(cx,cy,R*1.42),{uC:[cx,cy],uR:R*(1+wheel.bump*.012),uRot:wheel.rot,uAlpha:e,uFlap:wheel.flap,uSel:wheel.idx,uBump:wheel.bump,uP:COL.flat(),uSeg:NOSEG,uFw:0}); }
   for(const d of beads){ const k=1-smooth(.35,.85,d.life); if(k>0) draw('ball',box(d.x,d.y,d.r*1.2+2),{uC:[d.x,d.y],uR:Math.max(1,d.r*lerp(.4,1,k)),uSt:0,uDir:[1,0],uAlpha:k,uTime:0,uMix:1,uWob:0,uCol:COL[d.c],uCol2:COL[d.c],uSeg:NOSEG,uFw:0}); }
   if(b.show>0&&ball.grow>0){ const g=ball.grow,R=b.s*CFG.ballSize*(1-Math.pow(1-g,3)); if(R>2) draw('ball',box(b.x,b.y,R*1.4),{uC:[b.x,b.y],uR:R,uSt:0,uDir:[1,0],uAlpha:b.show*Math.min(1,g*3),uTime:now/1000,uMix:ball.level,uWob:ball.wob,uCol:COL[ball.from],uCol2:COL[ball.to],uSeg:NOSEG,uFw:0}); }
-  for(const f of flying){ const u=Math.min(1,f.t/f.T),q=at(f,u),q0=at(f,Math.max(0,u-.05)),dx=q.x-q0.x,dy=q.y-q0.y,st=clamp(Math.hypot(dx,dy)/q.r*1.6,.5,2.2); draw('ball',box(q.x,q.y,q.r*(1.4+st*1.2)),{uC:[q.x,q.y],uR:q.r,uSt:st,uDir:[dx,dy],uAlpha:1,uTime:now/1000,uMix:1,uWob:.55,uCol:COL[f.c],uCol2:COL[f.c],uSeg:NOSEG,uFw:0}); }
+  for(const f of flying){ if(f.t<0) continue; const u=Math.min(1,f.t/f.T),q=at(f,u),q0=at(f,Math.max(0,u-.05)),dx=q.x-q0.x,dy=q.y-q0.y,st=clamp(Math.hypot(dx,dy)/q.r*.9,0,f.main?1.5:2.4); draw('ball',box(q.x,q.y,q.r*(1.4+st*1.2)),{uC:[q.x,q.y],uR:q.r,uSt:st,uDir:[dx,dy],uAlpha:1,uTime:now/1000+f.r0,uMix:1,uWob:f.main?.4:.2,uCol:COL[f.c],uCol2:COL[f.c],uSeg:NOSEG,uFw:0}); }
   // ② 最上层:糊在玻璃上的颜料,砸中时整块玻璃抖一下
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,W,Hh); gl.disable(gl.BLEND); const sk=shake*Hh*.009;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,W,Hh); gl.disable(gl.BLEND); const sk=shake*Hh*.016;
   draw('paint',[0,0,W,Hh],{tU:under.c,tC:src.c,tH:src.h,uShake:[Math.cos(shakeA)*sk*Math.cos(now*.09),Math.sin(now*.11)*sk]});
   say(now); }
 const smooth=(a,b,x)=>{ x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
