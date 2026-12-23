@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lilian's Record Wall</title>
+<meta name="claude:search" content="An interactive living room wall with a shelf of 44 records: the pop, hip-hop and R&B songs of Billboard's 2026 year-end Hot 100, with the Christmas ones at the right end. Slide along the shelf and the spines rise under your finger. Let go to pull one out, press play to drop the needle and hear a 30-second preview of the real song.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;800&display=swap">
+<style>
+/* ---------- Tokens ---------- */
+:root {
+  --ui: "Manrope", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --ink: #17181c;
+  --soft: rgba(23, 24, 28, .46);
+  --page: #e9e9ec;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--page);
+}
+
+body {
+  color: var(--ink);
+  font-family: var(--ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Focus rings show only while someone is moving around with the Tab key (class "keys") */
+:focus { outline: none; }
+.keys :focus { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+svg { display: block; }
+
+/* ---------- Scene: a 1600 x 893 canvas scaled to cover the window ---------- */
+.scene {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 893px;
+  transform-origin: 0 0;
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* The wall box: left, top, width and height are set by layout() */
+.wall { position: absolute; }
+
+/* ---------- Header ---------- */
+.header {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.person, .status, .weather { display: flex; align-items: center; }
+.person { gap: 11px; }
+.status { gap: 34px; }
+.weather { gap: 11px; }
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.big { font-size: 16px; font-weight: 500; line-height: 20px; }
+.small { font-size: 10px; line-height: 14px; color: var(--soft); white-space: pre; }
+.link { display: block; text-decoration: none; }
+.link:hover { color: var(--ink); }
+.clock { text-align: center; }
+.clock .big { font-variant-numeric: tabular-nums; }
+
+.bell { padding-left: 34px; border-left: 1px solid rgba(23, 24, 28, .16); height: 30px; display: flex; align-items: center; }
+
+/* ---------- View toggle ---------- */
+.toggle {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.toggle button {
+  width: 54px;
+  height: 24px;
+  font: 500 9px/24px var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  transition: background .3s var(--ease), color .3s var(--ease);
+}
+
+.toggle button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.keys .toggle button:focus { outline-offset: -4px; outline-color: currentColor; }
+
+/* ---------- Hint ---------- */
+.hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 400 9px/12px var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--soft);
+  transition: opacity .4s var(--ease);
+  pointer-events: none;
+}
+
+.is-out .hint { opacity: 0; }
+
+/* ---------- Cover row (Wall view) ---------- */
+.row {
+  position: absolute;
+  top: 158px;
+  height: 250px;
+  overflow: hidden;
+  overflow: clip;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity .45s var(--ease), transform .45s var(--ease), visibility 0s;
+}
+
+.row.dragging, .row.dragging .cover { cursor: grabbing; }
+
+.is-out .row {
+  opacity: 0;
+  transform: translateY(18px);
+  visibility: hidden;
+  transition: opacity .45s var(--ease), transform .45s var(--ease), visibility 0s .45s;
+}
+
+.cover {
+  position: absolute;
+  top: 40px;
+  left: calc(50% - 60px);
+  width: 120px;
+  height: 120px;
+  border-radius: 4px;
+  box-shadow: 0 14px 26px -14px rgba(80, 58, 150, .55);
+  cursor: inherit;
+  /* "translate" slides the row, "scale" enlarges the cover in focus */
+  transition: translate .7s var(--ease), scale .6s var(--ease);
+}
+
+.cover img { display: block; width: 100%; height: 100%; border-radius: 4px; pointer-events: none; }
+.cover.focused { scale: 1.38; cursor: pointer; z-index: 1; }
+
+.caption {
+  position: absolute;
+  top: 192px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 15px;
+  pointer-events: none;
+}
+
+.caption b { display: block; font-weight: 600; }
+.caption span { display: block; }
+.caption .year { color: var(--soft); }
+
+/* ---------- Shelf ---------- */
+.shelf { position: absolute; top: 669px; height: 0; }
+
+.shelf-shadow {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: -4px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(30, 26, 50, .5);
+  filter: blur(4px);
+}
+
+.strip { position: absolute; left: 0; top: 0; transition: transform .5s var(--ease); }
+
+/* The button itself never moves, so the pointer cannot fall off a lifted spine */
+.spine {
+  position: absolute;
+  bottom: 0;
+  width: 17.4px;
+  transform-origin: 50% 100%;
+  transition: opacity .3s;
+}
+
+.spine.off { opacity: 0; pointer-events: none; visibility: hidden; }
+.keys .spine:focus { outline: none; }
+
+.spine-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border-radius: 1.5px 1.5px 0 0;
+  overflow: hidden;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, .32),
+    inset -2.5px 0 3px -1px rgba(0, 0, 0, .34);
+  transform: translateY(calc(var(--lift, 0) * -1px));
+  transition: transform .45s var(--ease), filter .45s var(--ease);
+}
+/* Sliding along the shelf: the spine under the finger stands up, its neighbours a little, the rest stay down */
+.strip { touch-action: none; }
+.strip.sliding .spine-body { transition: transform .16s ease-out, filter .3s; }
+.strip.sliding { transition: transform .14s linear; }
+.strip::before { content: ""; position: absolute; left: 0; bottom: -26px; width: 806px; height: 170px; }
+
+.keys .spine:focus .spine-body { transform: translateY(-12px); outline: 1.5px solid var(--ink); }
+.keys .spine.pulled .spine-body, .spine.pulled .spine-body { transform: translateY(-34px); filter: brightness(.8); }
+
+.spine-text {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  transform: rotate(180deg);
+}
+
+/* fitSpineText() condenses this line a little when title and artist are long */
+.spine-line {
+  display: inline-flex;
+  gap: 3px;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  transform-origin: 50% 0;
+}
+
+.spine-title {
+  font: 800 6.6px/17.4px var(--ui);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+}
+
+.spine-artist {
+  font: 400 5.2px/17.4px var(--mono);
+  letter-spacing: -.04em;
+  opacity: .75;
+}
+
+.glyph {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: .8px solid currentColor;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  opacity: .85;
+}
+
+.glyph::after { content: ""; width: 1.8px; height: 1.8px; border-radius: 50%; background: currentColor; }
+
+/* ---------- Tooltip ---------- */
+.tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 10px;
+  line-height: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s;
+}
+
+.tooltip.show { opacity: 1; }
+.tooltip b { font-weight: 600; }
+.tooltip span { opacity: .6; margin-left: 6px; }
+
+/* ---------- The pulled record: a zero-size point at the middle of the sleeve ---------- */
+.stage { position: absolute; width: 0; height: 0; }
+
+.sleeve {
+  position: absolute;
+  left: -130px;
+  top: -130px;
+  width: 260px;
+  height: 260px;
+  border-radius: 3px;
+  box-shadow: 0 34px 60px -22px rgba(28, 20, 60, .55), 0 6px 16px rgba(28, 20, 60, .16);
+  z-index: 2;
+}
+
+.sleeve img, .sleeve svg, .thumb img, .thumb svg { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.sleeve.leaving { pointer-events: none; z-index: 1; }
+
+.disc {
+  position: absolute;
+  left: -118px;
+  top: -118px;
+  width: 236px;
+  height: 236px;
+  border-radius: 50%;
+  visibility: hidden;
+  opacity: 0;
+  box-shadow: 0 22px 40px -16px rgba(20, 14, 44, .55);
+  /* going back in is quick, so the disc is home before the sleeve folds */
+  transition: transform .22s ease-in, opacity .1s .14s, visibility 0s .24s;
+}
+
+.is-landed .disc {
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(128px);
+  transition: transform 1.25s cubic-bezier(.42, 0, .18, 1), opacity 0s, visibility 0s;
+}
+
+.spin {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 20deg,
+      rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, .46) 32deg, rgba(255, 255, 255, 0) 66deg,
+      rgba(255, 255, 255, 0) 182deg, rgba(255, 255, 255, .2) 204deg, rgba(255, 255, 255, 0) 226deg,
+      rgba(255, 255, 255, 0) 360deg),
+    repeating-radial-gradient(circle, #0c0c0e 0 1.1px, #1c1c20 1.5px 1.9px, #0c0c0e 2.3px 2.6px);
+  animation: spin 2.8s linear infinite paused;
+}
+
+.is-playing .spin { animation-play-state: running; }
+
+.label {
+  position: absolute;
+  inset: 78px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #0b0b0d, inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 0 0 14px rgba(0, 0, 0, .07);
+}
+
+.label::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 3px);
+  border-radius: 50%;
+  background: #f3f1fa;
+}
+
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* The arm hangs down from its pivot. Resting: -8deg. Playing: +27deg, over the grooves. */
+.arm {
+  position: absolute;
+  left: 273px;   /* disc centre (128) + 145 */
+  top: -72px;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transform: rotate(-8deg);
+  transition: opacity .2s, transform .9s var(--ease);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.is-landed .arm { opacity: 1; transition: opacity .5s .95s, transform .9s var(--ease); }
+.is-playing .arm { transform: rotate(27deg); }
+
+.pivot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); box-shadow: 0 5px 10px -2px rgba(20, 14, 44, .4); }
+.pivot::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .4); }
+.rod { position: absolute; left: -1.25px; top: 0; width: 2.5px; height: 112px; background: var(--ink); }
+.head { position: absolute; left: -4px; top: 108px; width: 8px; height: 18px; border-radius: 1.5px; background: var(--ink); transform: rotate(18deg); transform-origin: 50% 2px; }
+
+/* A hairline of light keeps the ink arm readable over the black vinyl; it vanishes on the white wall */
+.rod, .head { box-shadow: 0 0 0 .7px rgba(255, 255, 255, .5); }
+
+/* ---------- Title block ---------- */
+.info {
+  position: absolute;
+  left: 28px;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+}
+
+.is-landed .info { opacity: 1; transform: none; transition: opacity .6s .1s var(--ease), transform .6s .1s var(--ease); }
+
+.info p { font: 400 9px/12px var(--mono); letter-spacing: .04em; }
+.info .artist { text-transform: uppercase; }
+.info .meta { color: var(--soft); white-space: nowrap; }
+.info h1 {
+  margin: 7px 0 9px -.04em;
+  font-weight: 800;
+  line-height: .92;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* ---------- Player card ---------- */
+.player {
+  position: absolute;
+  right: 28px;
+  width: 236px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid rgba(23, 24, 28, .1);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 16px 30px -16px rgba(40, 28, 90, .35);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px);
+  transition: opacity .2s, transform .2s, visibility 0s .2s;
+}
+
+.is-landed .player { opacity: 1; visibility: visible; transform: none; transition: opacity .6s .2s var(--ease), transform .6s .2s var(--ease), visibility 0s; }
+
+.thumb { flex: none; width: 40px; height: 40px; border-radius: 4px; overflow: hidden; }
+.now { flex: 1 1 0; min-width: 0; font-size: 10px; line-height: 15px; }
+.now div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now .line { font-weight: 500; }
+.now .track { color: var(--soft); }
+
+.eq { flex: none; display: flex; align-items: flex-end; gap: 1.5px; height: 12px; }
+.eq i { width: 2px; height: 12px; background: var(--ink); transform: scaleY(.22); transform-origin: 50% 100%; transition: transform .3s; }
+.is-playing .eq i { animation: bounce .9s ease-in-out infinite alternate; }
+.is-playing .eq i:nth-child(1) { animation-duration: .52s; }
+.is-playing .eq i:nth-child(2) { animation-duration: .38s; animation-delay: -.2s; }
+.is-playing .eq i:nth-child(3) { animation-duration: .61s; animation-delay: -.35s; }
+.is-playing .eq i:nth-child(4) { animation-duration: .45s; animation-delay: -.1s; }
+@keyframes bounce { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+
+.buttons { flex: none; display: flex; }
+.buttons button { width: 19px; height: 28px; display: grid; place-items: center; border-radius: 4px; }
+.buttons button:hover { background: rgba(23, 24, 28, .07); }
+.keys .buttons button:focus { outline-offset: -1px; }
+.icon-pause, .is-playing .icon-play { display: none; }
+.is-playing .icon-pause { display: block; }
+
+/* ---------- Narrow wall (less than 700 canvas px visible) ---------- */
+.compact .weather, .compact .bell { display: none; }
+.compact .player { width: auto; padding: 4px; }
+.compact .thumb, .compact .now, .compact .eq { display: none; }
+.compact .buttons button { width: 34px; height: 36px; }
+
+/* ---------- Reduced motion: every transition is instant ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+</head>
+<body>
+
+<main class="scene" id="scene">
+  <div class="canvas" id="canvas">
+    <div class="room" style="background:linear-gradient(180deg,#fbfbfa 0%,#f3f3f1 74%,#e6e5e2 74%,#dcdbd7 100%)"></div>
+
+    <div class="wall" id="wall">
+      <header class="header">
+        <div class="person">
+          <div class="avatar" style="background:#d9d9d6"><img id="avatar" alt="" draggable="false" onerror="this.style.visibility='hidden'"></div>
+          <div>
+            <div class="big" id="name"></div>
+          </div>
+        </div>
+        <div class="status">
+          <div class="weather">
+            <svg width="32" height="26" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16.2 9.4a5 5 0 1 1 8.3 4.6"/>
+              <path d="M21 1.2v1.9M12.9 4.6l1.4 1.3M29.1 4.6l-1.4 1.3M30.8 11.2h-1.9M28.6 17.6l-1.2-1.2"/>
+              <path d="M7.6 24.4a5.1 5.1 0 0 1-.5-10.2 6.9 6.9 0 0 1 13.2 1.1 4.6 4.6 0 0 1-.3 9.1Z"/>
+            </svg>
+            <div>
+              <div class="big" id="temp"></div>
+              <div class="small" id="sky"></div>
+            </div>
+          </div>
+          <div class="clock">
+            <div class="big" id="time"></div>
+            <div class="small" id="date"></div>
+          </div>
+          <div class="bell">
+            <svg width="15" height="17" viewBox="0 0 15 17" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.2 12.6c1-1.2 1.3-2.4 1.3-5.3a4 4 0 0 1 8 0c0 2.9 .3 4.1 1.3 5.3Z"/>
+              <path d="M6 15.3a1.7 1.7 0 0 0 3 0M7.5 1.3v1.8"/>
+            </svg>
+          </div>
+        </div>
+      </header>
+
+      <div class="toggle" role="group" aria-label="View">
+        <button type="button" id="viewWall" aria-pressed="true">Wall</button>
+        <button type="button" id="viewShelf" aria-pressed="false">Shelf</button>
+      </div>
+
+      <div class="row" id="row">
+        <div class="caption" id="caption" aria-live="polite"></div>
+      </div>
+
+      <p class="hint" id="hint">Slide along the shelf</p>
+    </div>
+
+    <div class="shelf" id="shelf">
+      <div class="shelf-shadow"></div>
+      <div class="strip" id="strip"></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <button type="button" class="disc" id="disc" aria-label="Play record">
+        <span class="spin"><span class="label" id="label"></span></span>
+      </button>
+      <div class="arm" aria-hidden="true">
+        <div class="rod"></div>
+        <div class="head"></div>
+        <div class="pivot"></div>
+      </div>
+    </div>
+
+    <div class="wall" id="wallFront" style="pointer-events: none">
+      <section class="info" id="info">
+        <p class="artist" id="infoArtist"></p>
+        <h1 id="infoTitle"></h1>
+        <p class="meta" id="infoMeta"></p>
+      </section>
+
+      <div class="player" id="player" style="pointer-events: auto">
+        <div class="thumb" id="thumb"></div>
+        <div class="now">
+          <div class="line" id="nowLine"></div>
+          <div class="track" id="nowTrack"></div>
+        </div>
+        <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="buttons">
+          <button type="button" id="prev" aria-label="Previous record">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor" aria-hidden="true"><path d="M1 1h1.5v9H1zM10 1v9L3.4 5.5z"/></svg>
+          </button>
+          <button type="button" id="play" aria-label="Play">
+            <svg class="icon-play" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1v10l8.5-5z"/></svg>
+            <svg class="icon-pause" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.2 1h2.6v10H2.2zM7.2 1h2.6v10H7.2z"/></svg>
+          </button>
+          <button type="button" id="next" aria-label="Next record">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor" aria-hidden="true"><path d="M8.5 1H10v9H8.5zM1 1v9l6.6-4.5z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tooltip" id="tooltip" role="tooltip"></div>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+   EASY TO CHANGE: your name, photo, weather and the 12 featured albums.
+   To swap an album cover, put a square picture in the img folder and
+   change the "cover" line of that album.
+   ===================================================================== */
+const CONFIG = {
+  name: "Lilian",
+
+  // zoom: 1 shows the whole photo, 1.3 moves in closer.
+  // focus: which part to keep, left-right then top-bottom, in percent.
+  avatar: { src: "img/avatar.jpg", zoom: 1, focus: "50% 50%" },
+
+  // The small line under your name
+
+  weather: { temperature: "64°F", sky: "Little bit cloudy" },
+
+  // The 12 covers on the wall, by song title
+  featured: ["Man I Need", "Folded", "Golden", "Dracula", "The Fate of Ophelia", "Drop Dead", "Midnight Sun", "Mutt", "Swim", "Janice STFU", "Earrings", "All I Want for Christmas Is You"]
+};
+/* ===================== end of the easy part ========================== */
+
+
+/* ---------- The shelf, left to right. Christmas lives at the right end.
+   Source: Billboard Year-End Hot 100, 2026. Title | artist | genre | place on that chart | spine colour | cover | link ---------- */
+const RECORDS = `
+Man I Need|Olivia Dean|Pop|2|#b2b2b2|man-i-need.webp|
+Folded|Kehlani|R&B|10|#ba6038|folded.webp|
+E85|Don Toliver|Hip-hop|28|#9d9085|e85.webp|
+The Fate of Ophelia|Taylor Swift|Pop|5|#7d773b|the-fate-of-ophelia.webp|
+Golden|Huntrix|Pop|6|#a4a9d9|golden.webp|
+Shabang|Drake|Hip-hop|35|#453637|shabang.webp|
+Drop Dead|Olivia Rodrigo|Pop|14|#8ca4af|drop-dead.webp|
+Mutt|Leon Thomas|R&B|39|#d6b458|mutt.webp|
+Dracula|Tame Impala and Jennie|Pop|8|#944721|dracula.webp|
+What You Saying|Lil Uzi Vert|Hip-hop|54|#bf989a|what-you-saying.webp|
+I Just Might|Bruno Mars|Pop|3|#f6f6f6|i-just-might.webp|
+Yukon|Justin Bieber|R&B|29|#0a0c0b|yukon.webp|
+Daisies|Justin Bieber|Pop|30|#0a0c0b|daisies.webp|
+Pop Dat Thang|DaBaby|Hip-hop|47|#f8abf7|pop-dat-thang.webp|
+Stateside|PinkPantheress and Zara Larsson|Pop|15|#691d1c|stateside.webp|
+What You Need|Tems|R&B|51|#a84714|what-you-need.webp|
+Midnight Sun|Zara Larsson|Pop|18|#127ab4|midnight-sun.webp|
+Janice STFU|Drake|Hip-hop|19|#453637|janice-stfu.webp|
+So Easy (To Fall in Love)|Olivia Dean|Pop|4|#b2b2b2|so-easy-to-fall-in-love.webp|
+It Depends|Chris Brown|R&B|49|#975229|it-depends.webp|
+Swim|BTS|Pop|40|#b5132e|swim.webp|
+Cinderella|Mac Miller|Hip-hop|61|#dbc1be|cinderella.webp|
+Hate That I Made You Love Me|Ariana Grande|Pop|22|#414141|hate-that-i-made-you-love-me.webp|
+Raindance|Dave and Tems|R&B|64|#9f7a3a|raindance.webp|
+Earrings|Malcolm Todd|Pop|24|#95434c|earrings.webp|
+WGFT|Gunna|Hip-hop|98|#303b3e|wgft.webp|
+Back to Friends|Sombr|Pop|23|#818181|back-to-friends.webp|
+Risk It All|Bruno Mars|R&B|12|#f6f6f6|risk-it-all.webp|
+Opalite|Taylor Swift|Pop|11|#7d773b|opalite.webp|
+Dead Fresh|Lil Baby|Hip-hop|92|#92171f|dead-fresh.webp|
+Stupid Song|Olivia Rodrigo|Pop|32|#8ca4af|stupid-song.webp|
+Where Is My Husband!|Raye|Pop|26|#b80613|where-is-my-husband.webp|
+Motion Party|BossMan Dlow|Hip-hop|83|#7ba8b8|motion-party.webp|
+The Cure|Olivia Rodrigo|Pop|34|#bc747a|the-cure.webp|
+American Girls|Harry Styles|Pop|44|#22527c|american-girls.webp|
+Ordinary|Alex Warren|Pop|7|#aa6f55|ordinary.webp|
+Last Christmas|Wham!|Christmas|48|#263a7a|last-christmas.webp|
+All I Want for Christmas Is You|Mariah Carey|Christmas|43|#aa1d2c|all-i-want-for-christmas-is-you.webp|
+Santa Tell Me|Ariana Grande|Christmas|81|#f2e6f2|santa-tell-me.webp|
+Rockin' Around the Christmas Tree|Brenda Lee|Christmas|53|#b05436|rockin-around-the-christmas-tree.webp|
+Jingle Bell Rock|Bobby Helms|Christmas|56|#437f72|jingle-bell-rock.webp|
+Underneath the Tree|Kelly Clarkson|Christmas|96|#97242a|underneath-the-tree.webp|
+The Christmas Song|Nat King Cole|Christmas|91|#9e5b2d|the-christmas-song.webp|
+It's the Most Wonderful Time of the Year|Andy Williams|Christmas|97|#bf2132|its-the-most-wonderful-time-of-the-year.webp|`.trim().split("\n").map(line => {
+  const [title, artist, genre, rank, color, file, url] = line.split("|");
+  return { title, artist, genre, rank: +rank, color, url, cover: "img/covers/" + file };
+});
+CONFIG.featured = CONFIG.featured.map(title => {
+  const shelfIndex = RECORDS.findIndex(r => r.title === title);
+  RECORDS[shelfIndex].shelfIndex = shelfIndex;
+  return RECORDS[shelfIndex];
+});
+
+
+/* ---------- Small helpers ---------- */
+const $ = id => document.getElementById(id);
+const scene = $("scene");
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const ms = t => reducedMotion.matches ? 0 : t;
+const escapeText = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+function luminance(hex) {
+  const [r, g, b] = rgb(hex).map(v => {
+    v /= 255;
+    return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+
+const isLight = hex => luminance(hex) > .3;
+const textOn = hex => isLight(hex) ? "#17181c" : "#f6f3ec";
+
+/* amount above 0 mixes towards white, below 0 towards black */
+function shade(hex, amount) {
+  const target = amount > 0 ? 255 : 0;
+  const mixed = rgb(hex).map(v => Math.round(v + (target - v) * Math.abs(amount)));
+  return `rgb(${mixed.join(",")})`;
+}
+
+const usingKeys = () => scene.classList.contains("keys");
+addEventListener("pointerdown", () => scene.classList.remove("keys"), true);
+addEventListener("keydown", e => { if (e.key === "Tab") scene.classList.add("keys"); }, true);
+
+/* The same number always gives the same "random" value between 0 and 1 */
+function seeded(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+
+/* ---------- Sleeves: the official cover of each song or its album ---------- */
+function coverMarkup(album) {
+  return `<div style="width:100%;height:100%;background:${album.color}"></div>`;
+}
+
+
+
+/* ---------- Header ---------- */
+$("name").textContent = CONFIG.name;
+$("temp").textContent = CONFIG.weather.temperature;
+$("sky").textContent = CONFIG.weather.sky;
+$("avatar").src = CONFIG.avatar.src;
+$("avatar").alt = CONFIG.name;
+$("avatar").style.objectPosition = CONFIG.avatar.focus;
+$("avatar").style.transformOrigin = CONFIG.avatar.focus;
+$("avatar").style.transform = `scale(${CONFIG.avatar.zoom})`;
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function tick() {
+  const now = new Date();
+  $("time").textContent = [now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, "0")).join(":");
+  $("date").textContent = `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`;
+}
+tick();
+setInterval(tick, 15000);
+
+
+/* ---------- Geometry, all in canvas pixels ---------- */
+const CANVAS = { w: 1600, h: 893 };
+const WALL = { left: 240, right: 1265, top: 62, bottom: 640 };
+const LEDGE = { left: 420, right: 1226, foot: 669 };
+const PITCH = 18.3;          // one spine plus its gap
+const SPINE_W = 17.4;
+const SLEEVE = 260;
+const TEXT_BOTTOM = 521;     // foot of the title and player, just clear of a raised spine
+
+const view = {};             // filled in by layout()
+let shelfStart = 0;          // first spine shown when the shelf does not fit
+
+function layout() {
+  const vw = scene.clientWidth, vh = scene.clientHeight;
+  if (!vw || !vh) return;
+
+  // Scale the canvas so the photo covers the window, centred
+  const scale = Math.max(vw / CANVAS.w, vh / CANVAS.h);
+  const offX = (vw - CANVAS.w * scale) / 2;
+  const offY = (vh - CANVAS.h * scale) / 2;
+  $("canvas").style.transform = `translate(${offX}px, ${offY}px) scale(${scale})`;
+
+  // The part of the canvas that can be seen
+  const seenL = -offX / scale, seenR = seenL + vw / scale, seenT = -offY / scale;
+
+  // The interface box: the visible part of the wall, 8 px in from the window edge
+  const left = Math.max(WALL.left, seenL + 8);
+  const right = Math.min(WALL.right, seenR - 8);
+  const top = Math.max(WALL.top, seenT + 8);
+  const width = right - left;
+  const compact = width < 700;
+  Object.assign(view, { scale, left, right, top, width, centre: (left + right) / 2, compact });
+  scene.classList.toggle("compact", compact);
+
+  for (const id of ["wall", "wallFront"]) {
+    const s = $(id).style;
+    s.left = left + "px";
+    s.top = top + "px";
+    s.width = width + "px";
+    s.height = WALL.bottom - top + "px";
+  }
+
+  // The cover row is clipped by the wall itself, not by the 8 px inset
+  $("row").style.left = Math.max(WALL.left, seenL) - left + "px";
+  $("row").style.right = right - Math.min(WALL.right, seenR) + "px";
+  $("hint").style.top = 500 - top + "px";
+
+  // Shelf: as many spines as fit in the visible ledge
+  const ledgeL = Math.max(LEDGE.left, seenL + 8), ledgeR = Math.min(LEDGE.right, seenR - 8);
+  view.count = clamp(Math.floor((ledgeR - ledgeL) / PITCH), 1, RECORDS.length);
+  view.shelfX = view.count === RECORDS.length ? LEDGE.left : ledgeL + (ledgeR - ledgeL - view.count * PITCH) / 2;
+  shelfStart = clamp(shelfStart, 0, RECORDS.length - view.count);
+  if (current >= 0) bringIntoShelf(current);
+  drawShelfWindow();
+
+  // Pulled record: sleeve centre is 30 px left of the wall's centre. When the wall is
+  // too narrow for sleeve, disc and arm together, it moves left and then shrinks to fit.
+  const reachL = SLEEVE / 2, reachR = 293;
+  const k = Math.min(1, (width - 4) / (reachL + reachR));
+  view.stageScale = k;
+  view.stageX = Math.max(left + 2 + reachL * k, Math.min(view.centre - 30, right - 2 - reachR * k));
+  view.stageY = top + (compact ? 94 : 143) + SLEEVE / 2 * k;
+  $("stage").style.transform = `translate(${view.stageX}px, ${view.stageY}px) scale(${k})`;
+
+  // Title block and player
+  const room = view.stageX - reachL * k - (left + 28) - 6;   // space left of the sleeve
+  const titleW = compact ? width * .58 : Math.min(318, room);
+  $("info").style.width = titleW + "px";
+  view.titleSize = compact ? 27 : 44 * Math.min(1, titleW / 318);
+  fitTitle();
+  $("info").style.bottom = $("player").style.bottom = WALL.bottom - TEXT_BOTTOM + "px";
+}
+
+
+/* 44 px (27 px on a narrow wall). One very long word shrinks a touch so it stays clear of the sleeve. */
+function fitTitle() {
+  const h = $("infoTitle");
+  h.style.fontSize = view.titleSize + "px";
+  const over = h.scrollWidth / h.clientWidth;
+  if (over > 1) h.style.fontSize = view.titleSize / over + "px";
+  // On a phone the title sits under the sleeve: shrink it until it no longer touches
+  for (let i = 0; view.compact && i < 14; i++) {
+    const free = TEXT_BOTTOM - (view.stageY + SLEEVE / 2 * view.stageScale) - 10;
+    if ($("info").offsetHeight <= free) break;
+    h.style.fontSize = parseFloat(h.style.fontSize) * .94 + "px";
+  }
+}
+
+
+/* ---------- Wall view: the cover row ---------- */
+const COVER_STEP = 129;      // 120 px cover + 9 px gap
+const row = $("row");
+let focus = 5;               // the sixth cover
+
+const covers = CONFIG.featured.map((album, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cover";
+  b.setAttribute("aria-label", `${album.title} by ${album.artist}`);
+  b.innerHTML = coverMarkup(album);
+  b.addEventListener("click", () => {
+    if (justDragged) return;
+    i === focus ? pull(album.shelfIndex) : setFocus(i);
+  });
+  b.addEventListener("focus", () => { if (usingKeys()) setFocus(i); });
+  row.insertBefore(b, $("caption"));
+  return b;
+});
+
+function setFocus(i) {
+  focus = clamp(i, 0, covers.length - 1);
+  covers.forEach((cover, n) => {
+    const d = n - focus;
+    cover.style.translate = `${d * COVER_STEP + Math.sign(d) * 22}px 0`;
+    cover.classList.toggle("focused", d === 0);
+  });
+  const a = CONFIG.featured[focus];
+  $("caption").innerHTML = `<b>${escapeText(a.artist)}</b><span>${escapeText(a.title)}</span><span class="year">No. ${a.rank}, 2026</span>`;
+}
+
+setFocus(focus);
+
+/* Drag: one cover per 129 px */
+let drag = null, justDragged = false;
+
+row.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  justDragged = false;
+  drag = { x: e.clientX, from: focus, moved: false, id: e.pointerId };
+});
+
+row.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = (e.clientX - drag.x) / view.scale;
+  if (!drag.moved && Math.abs(dx) > 6) {
+    drag.moved = true;
+    row.setPointerCapture(e.pointerId);
+    row.classList.add("dragging");
+  }
+  if (drag.moved) {
+    const target = clamp(drag.from - Math.round(dx / COVER_STEP), 0, covers.length - 1);
+    if (target !== focus) setFocus(target);
+  }
+});
+
+function endDrag() {
+  if (!drag) return;
+  justDragged = drag.moved;                       // swallow the click that follows a drag
+  setTimeout(() => { justDragged = false; }, 50);
+  drag = null;
+  row.classList.remove("dragging");
+}
+row.addEventListener("pointerup", endDrag);
+row.addEventListener("pointercancel", endDrag);
+
+/* Wheel or trackpad: one step per gesture. A gesture ends after 140 ms of silence. */
+let wheelBusy = false, wheelTimer = 0;
+
+scene.addEventListener("wheel", e => {
+  if (e.ctrlKey) return;                          // leave browser zoom alone
+  e.preventDefault();
+  if (current >= 0) return;
+  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { wheelBusy = false; }, 140);
+  if (wheelBusy || Math.abs(delta) < 3) return;
+  wheelBusy = true;
+  setFocus(focus + Math.sign(delta));
+}, { passive: false });
+
+
+/* ---------- The shelf ---------- */
+const spines = RECORDS.map((album, i) => {
+  album.height = 101 + Math.round(seeded(i + 1) * 10);
+  album.lean = (seeded(i + 101) * 2 - 1) * .85;
+
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "spine";
+  b.setAttribute("aria-label", `${album.title} by ${album.artist}`);
+  b.style.left = i * PITCH + "px";
+  b.style.height = album.height + "px";
+  b.style.transform = `rotate(${album.lean.toFixed(2)}deg)`;
+  b.innerHTML = `<span class="spine-body" style="background:${album.color};color:${textOn(album.color)}">
+    <span class="glyph"></span>
+    <span class="spine-text"><span class="spine-line"><span class="spine-title">${escapeText(album.title)}</span><span class="spine-artist">${escapeText(album.artist)}</span></span></span>
+  </span>`;
+
+  b.addEventListener("click", () => {
+    if (slid) return;
+    hideTooltip();
+    i === current ? putBack() : pull(i);
+  });
+  b.addEventListener("focus", () => { if (usingKeys()) showTooltip(i); });
+  b.addEventListener("blur", hideTooltip);
+  $("strip").append(b);
+  return b;
+});
+
+/* ---------- Slide along the shelf ----------
+   Finger or mouse: whatever spine is under it rises, with a soft wave through its neighbours.
+   On a touch screen, letting go after a slide pulls that record. Near the ends the shelf scrolls by itself. */
+const strip = $("strip");
+let slide = null, slid = false, edgeTimer = 0;
+
+function spineAt(clientX) {
+  const x = (clientX - $("shelf").getBoundingClientRect().left) / view.scale / PITCH;
+  return clamp(shelfStart + x - .5, shelfStart - .4, shelfStart + view.count - .6);
+}
+function wave(at) {
+  spines.forEach((el, i) => {
+    const d = i - at, lift = 27 * Math.exp(-d * d / 2.6);
+    el.style.setProperty("--lift", lift > .4 ? lift.toFixed(1) : 0);
+  });
+  const i = clamp(Math.round(at), 0, RECORDS.length - 1);
+  showTooltip(i);
+  return i;
+}
+function calm() {
+  spines.forEach(el => el.style.setProperty("--lift", 0));
+  strip.classList.remove("sliding");
+  hideTooltip();
+  clearInterval(edgeTimer);
+  edgeTimer = 0;
+}
+function edge() {
+  if (!slide || !slide.moved) return;
+  const x = (slide.x - $("shelf").getBoundingClientRect().left) / view.scale;
+  const go = x < PITCH * 1.6 ? -1 : x > (view.count - 1.6) * PITCH ? 1 : 0;
+  const next = clamp(shelfStart + go, 0, RECORDS.length - view.count);
+  if (next !== shelfStart) { shelfStart = next; drawShelfWindow(); slide.at = wave(spineAt(slide.x)); }
+}
+strip.addEventListener("pointerdown", e => {
+  slid = false;
+  if (e.pointerType === "mouse") return;
+  slide = { id: e.pointerId, from: e.clientX, x: e.clientX, moved: false, at: -1 };
+  strip.classList.add("sliding");
+  slide.at = wave(spineAt(e.clientX));
+});
+strip.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse") { strip.classList.add("sliding"); wave(spineAt(e.clientX)); return; }
+  if (!slide || e.pointerId !== slide.id) return;
+  slide.x = e.clientX;
+  if (!slide.moved && Math.abs(e.clientX - slide.from) > 5) {
+    slide.moved = true;
+    strip.setPointerCapture(e.pointerId);
+    edgeTimer = setInterval(edge, 110);
+  }
+  slide.at = wave(spineAt(e.clientX));
+});
+function letGo(e) {
+  if (!slide || e.pointerId !== slide.id) return;
+  const { moved, at } = slide;
+  slide = null;
+  calm();
+  if (moved && e.type === "pointerup") {
+    slid = true;                                   // swallow the click that follows
+    setTimeout(() => { slid = false; }, 60);
+    if (at !== current) pull(at);
+  }
+}
+strip.addEventListener("pointerup", letGo);
+strip.addEventListener("pointercancel", letGo);
+strip.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") calm(); });
+
+function fitSpineText() {
+  for (const s of spines) {
+    const line = s.querySelector(".spine-line");
+    const ratio = Math.min(1, line.parentNode.clientHeight / line.offsetHeight);
+    line.style.transform = ratio < 1 ? `scaleY(${ratio.toFixed(3)})` : "";
+  }
+}
+fitSpineText();
+document.fonts.ready.then(fitSpineText);
+
+const spineCentre = i => view.shelfX + (i - shelfStart) * PITCH + SPINE_W / 2;
+
+function drawShelfWindow() {
+  $("shelf").style.left = view.shelfX + "px";
+  $("shelf").style.width = view.count * PITCH + "px";
+  $("strip").style.transform = `translateX(${-shelfStart * PITCH}px)`;
+  spines.forEach((s, i) => s.classList.toggle("off", i < shelfStart || i >= shelfStart + view.count));
+}
+
+/* On a narrow screen a cover may belong to a spine that is not showing: slide the shelf to it */
+function bringIntoShelf(i) {
+  if (i >= shelfStart && i < shelfStart + view.count) return;
+  shelfStart = clamp(i - Math.floor(view.count / 2), 0, RECORDS.length - view.count);
+  drawShelfWindow();
+}
+
+function showTooltip(i) {
+  if (i === current) return;                      // its title is already on the wall
+  const album = RECORDS[i], t = $("tooltip");
+  t.innerHTML = `<b>${escapeText(album.title)}</b><span>${escapeText(album.artist)}</span>`;
+  const w = t.offsetWidth, h = t.offsetHeight;
+  const x = clamp(spineCentre(i) - w / 2, view.left, view.right - w);
+  t.style.transform = `translate(${x}px, ${LEDGE.foot - album.height - 27 - 7 - h}px)`;
+  t.classList.add("show");
+  $("hint").style.opacity = 0;
+}
+
+function hideTooltip() { $("tooltip").classList.remove("show"); $("hint").style.opacity = ""; }
+
+
+/* ---------- Pulling a record and putting it back ---------- */
+let current = -1;            // shelf index of the record that is out, -1 for none
+let sleeve = null;           // its sleeve element
+let landed = false;
+let returning = null;        // a record on its way back, waiting for its vinyl to retract
+let timers = [];
+
+function later(delay, fn) { timers.push(setTimeout(fn, delay)); }
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+/* Sleeve poses, measured from its resting place */
+function poses(i) {
+  const album = RECORDS[i], k = view.stageScale;
+  const dx = (spineCentre(i) - view.stageX) / k;
+  const dy = (LEDGE.foot - album.height / 2 - view.stageY) / k;
+  return {
+    spine: { transform: `translate(${dx}px, ${dy}px) rotate(${album.lean}deg) scale(${SPINE_W / SLEEVE / k}, ${album.height / SLEEVE / k})`, filter: "brightness(.7)" },
+    middle: { transform: `translate(${dx * .55}px, ${dy * .38}px) rotate(0deg) scale(.25, .86)`, filter: "brightness(.88)" },
+    open: { transform: "translate(0px, 0px) rotate(0deg) scale(1, 1)", filter: "brightness(1)" }
+  };
+}
+
+function pull(i) {
+  clearTimers();
+  stopPlaying();
+  landed = false;
+  scene.classList.remove("is-landed");
+  if (sleeve) { foldAway(sleeve, current); sleeve = null; }
+  if (returning) { foldAway(returning.el, returning.i); returning = null; }
+  spines.forEach(s => s.classList.remove("pulled"));
+
+  current = i;
+  bringIntoShelf(i);
+  spines[i].classList.add("pulled");
+  scene.classList.add("is-out");
+  setToggle(true);
+
+  const album = RECORDS[i];
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "sleeve";
+  el.setAttribute("aria-label", "Put the record back");
+  el.style.background = album.color;
+  el.innerHTML = coverMarkup(album);
+  el.addEventListener("click", putBack);
+  $("stage").append(el);
+  sleeve = el;
+
+  const p = poses(i);
+  el.animate([p.spine, p.middle, p.open], { duration: ms(820), easing: "cubic-bezier(.3, .7, .2, 1)", fill: "backwards" });
+  later(ms(430), () => land(album));   // the vinyl starts sliding out while the sleeve is still settling
+}
+
+function land(album) {
+  $("label").style.background = shade(album.color, isLight(album.color) ? -.1 : .14);
+  $("infoArtist").textContent = album.artist;
+  $("infoTitle").textContent = album.title;
+  $("infoMeta").textContent = `${album.genre} · No. ${album.rank} of 2026`;
+  song.src = songFile(album);
+  song.load();
+  $("nowLine").textContent = `${album.title} · ${album.artist}`;
+  $("nowTrack").textContent = album.genre;
+  $("thumb").innerHTML = coverMarkup(album);
+  fitTitle();
+  landed = true;
+  scene.classList.add("is-landed");
+}
+
+/* Folds a sleeve down into its spine from wherever it is now, then removes it */
+function foldAway(el, i) {
+  const from = getComputedStyle(el);
+  const start = { transform: from.transform === "none" ? "translate(0px, 0px)" : from.transform, filter: "brightness(1)" };
+  const p = poses(i);
+  el.classList.add("leaving");
+  el.animate([start, p.middle, p.spine], { duration: ms(520), easing: "cubic-bezier(.45, 0, .35, 1)", fill: "forwards" });
+  setTimeout(() => el.remove(), ms(520));
+}
+
+function putBack() {
+  if (current < 0) return;
+  clearTimers();
+  stopPlaying();
+  const i = current, el = sleeve;
+  const byKeyboard = document.activeElement === el && usingKeys();
+  current = -1;
+  sleeve = null;
+  landed = false;
+  scene.classList.remove("is-landed");            // the vinyl retracts and the text fades
+  el.classList.add("leaving");
+  setToggle(false);
+
+  returning = { i, el };
+  later(ms(220), () => { returning = null; foldAway(el, i); });
+  later(ms(220 + 520), () => {
+    spines[i].classList.remove("pulled");
+    scene.classList.remove("is-out");             // the cover row returns
+    if (byKeyboard) spines[i].focus();
+  });
+}
+
+function setToggle(out) {
+  $("viewWall").setAttribute("aria-pressed", String(!out));
+  $("viewShelf").setAttribute("aria-pressed", String(out));
+}
+
+/* Previous / next go through the visible shelf and wrap around at its ends */
+function step(direction) {
+  if (current < 0) return;
+  pull(shelfStart + (current - shelfStart + direction + view.count) % view.count);
+}
+
+
+/* ---------- Playback ---------- */
+let playing = false;
+
+function togglePlay() {
+  if (current < 0 || !landed) return;
+  playing ? stopPlaying() : startPlaying();
+}
+
+function startPlaying() {
+  playing = true;
+  scene.classList.add("is-playing");
+  $("play").setAttribute("aria-label", "Pause");
+  startGroove(current);
+}
+
+function stopPlaying() {
+  if (!playing) return;
+  playing = false;
+  scene.classList.remove("is-playing");
+  $("play").setAttribute("aria-label", "Play");
+  stopGroove();
+}
+
+
+/* ---------- Sound ---------- */
+/* The real song: a 30-second clip of each track, saved next to the page as audio/<name>.mp3.
+   It is loaded the moment a record lands, so pressing play starts it at once. */
+const song = new Audio();
+song.preload = "auto";
+const songFile = album => album.cover.replace("img/covers/", "audio/").replace(".webp", ".mp3");
+let fade = 0;
+song.addEventListener("ended", stopPlaying);
+
+function rampVolume(to, ms, then) {
+  clearInterval(fade);
+  const from = song.volume, t0 = performance.now();
+  fade = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    song.volume = from + (to - from) * k;
+    if (k === 1) { clearInterval(fade); then && then(); }
+  }, 30);
+}
+
+function startGroove(index) {
+  const file = songFile(RECORDS[index]);
+  if (!song.src.endsWith(file)) song.src = file;
+  if (song.ended || song.currentTime >= song.duration - .2) song.currentTime = 0;
+  song.volume = 0;
+  song.play().then(() => rampVolume(1, 400)).catch(() => stopPlaying());
+}
+
+function stopGroove() {
+  rampVolume(0, 250, () => song.pause());
+}
+
+
+/* ---------- Buttons and keys ---------- */
+$("viewWall").addEventListener("click", putBack);
+$("viewShelf").addEventListener("click", () => { if (current < 0) pull(CONFIG.featured[focus].shelfIndex); });
+$("disc").addEventListener("click", togglePlay);
+$("play").addEventListener("click", togglePlay);
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const out = current >= 0;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const d = e.key === "ArrowLeft" ? -1 : 1;
+    e.preventDefault();
+    const held = document.activeElement;
+    if (out) {
+      step(d);
+      if (held.classList.contains("spine")) spines[current].focus();
+    } else {
+      setFocus(focus + d);
+      if (held.classList.contains("cover")) covers[focus].focus();
+    }
+  } else if ((e.key === "c" || e.key === "C") && !e.repeat) {
+    replayIntro();
+  } else if (e.key === "Escape") {
+    putBack();
+  } else if (e.key === " " && out) {
+    e.preventDefault();                            // with a record out, Space is always play / pause
+    if (!e.repeat) togglePlay();
+  }
+});
+addEventListener("keyup", e => { if (e.key === " " && current >= 0) e.preventDefault(); });
+
+
+/* Entrance: the row slides in from the right the way a real carousel would: each cover grows as it
+   passes the centre and shrinks as it leaves, then the row settles on the sixth with a little give. C replays. */
+let slideRaf = 0;
+
+function slideIn() {
+  cancelAnimationFrame(slideRaf);
+  const from = -7, to = focus, T0 = performance.now() + 200;
+  const zeta = .82, w = 4.6, wd = w * Math.sqrt(1 - zeta * zeta);
+  const place = f => covers.forEach((cover, n) => {
+    const d = n - f, near = Math.max(0, 1 - Math.abs(d));
+    cover.style.translate = `${d * COVER_STEP + Math.max(-1, Math.min(1, d)) * 22}px 0`;
+    cover.style.scale = (1 + .38 * near).toFixed(3);
+    cover.style.zIndex = near > .5 ? 1 : "";
+  });
+  covers.forEach(c => c.classList.remove("focused"));
+  $("caption").style.opacity = 0;
+  place(from);
+  const tick = now => {
+    const t = Math.max(0, now - T0) / 1000;
+    // a damped spring from "from" to "to": fast at first, runs a little past, settles
+    const e = Math.exp(-zeta * w * t) * (Math.cos(wd * t) + zeta / Math.sqrt(1 - zeta * zeta) * Math.sin(wd * t));
+    const op = Math.min(1, t / .45);
+    covers.forEach(c => { c.style.opacity = op; });
+    if (t < 2.4) { place(to + (from - to) * e); slideRaf = requestAnimationFrame(tick); return; }
+    covers.forEach(c => { c.style.scale = ""; c.style.zIndex = ""; c.style.opacity = ""; });
+    setFocus(focus);
+    $("caption").style.opacity = "";
+    introAnims.push($("caption").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: "ease-out" }));
+  };
+  slideRaf = requestAnimationFrame(tick);
+}
+
+/* ---------- Intro: header and buttons surface, the cover row slides in. Press C to see it again. ---------- */
+let introAnims = [];
+function intro() {
+  introAnims.forEach(a => a.cancel());
+  introAnims = [];
+  cancelAnimationFrame(slideRaf);
+  covers.forEach(c => { c.style.scale = ""; c.style.zIndex = ""; c.style.opacity = ""; });
+  $("caption").style.opacity = "";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const soft = "cubic-bezier(.4, 0, .4, 1)";
+  // the covers' own slide between positions would fight the entrance, so it sits out until they settle
+  covers.forEach(c => { c.style.transition = "none"; });
+  clearTimeout(intro.t);
+  intro.t = setTimeout(() => covers.forEach(c => { c.style.transition = ""; }), 2800);
+  const rise = (el, delay) => introAnims.push(el.animate(
+    [{ opacity: 0, translate: "0 -8px" }, { opacity: 1, translate: "0 0" }],
+    { duration: 900, delay, easing: "cubic-bezier(.25, .6, .3, 1)", fill: "backwards" }));
+  rise(document.querySelector("#wall .header"), 0);
+  rise(document.querySelector("#wall .toggle"), 120);
+  slideIn();
+  introAnims.push($("hint").animate([{ opacity: 0 }, { opacity: 1 }],
+    { duration: 700, delay: 1700, easing: "ease-out", fill: "backwards" }));
+}
+
+function replayIntro() {
+  const wasOut = current >= 0;
+  if (wasOut) putBack();
+  setFocus(5);
+  setTimeout(intro, wasOut ? 650 : 0);
+}
+
+/* ---------- Start ---------- */
+layout();
+new ResizeObserver(layout).observe(scene);
+intro();
+</script>
+</body>
+</html>
