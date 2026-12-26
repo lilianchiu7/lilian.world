@@ -315,8 +315,7 @@
   .deal{margin:4px 16px 16px;padding:12px 14px;background:var(--creamSoft);border:1.5px dashed var(--ink)}
   .deal b{font-size:15px}
   .deal p{font-size:12.5px;line-height:1.5;color:var(--t2);margin-top:4px}
-  .said{margin:0 16px 12px 47px;font-size:13px;line-height:1.5;color:var(--ink);font-style:italic;
-    border-left:2px solid var(--cream);padding-left:10px}
+  .said{margin:2px 16px 10px 47px;font-size:15px;line-height:1.45;color:#C99A06;font-weight:700}
   .fine{margin:-6px 16px 18px;font-size:12px;line-height:1.5;font-style:italic;color:#D6559B}
   .res.tall{aspect-ratio:auto;background:#fff}
   .res.tall img{height:auto;object-fit:contain}
@@ -370,7 +369,7 @@
   <div class="pick"><span data-l="en">three things</span><span data-l="zh">三件东西</span></div>
 
   <div class="opt hi">
-    <div class="oh"><span class="on">01</span><span data-l="en">tech stack overview</span><span data-l="zh">技术栈一览</span></div>
+    <div class="oh"><span class="on">01</span><span class="ot" data-l="en">tech stack overview</span><span class="ot" data-l="zh">技术栈一览</span></div>
     <div class="stack">
       <div><b>Skydive</b><p data-l="en">runs my Mac by voice</p><p data-l="zh">用说话操控 Mac</p></div>
       <div><b>Claude Opus 5.6</b><p data-l="en">reads the sketch, writes the Blender script and the video prompt</p><p data-l="zh">看懂手稿,写 Blender 脚本和视频 prompt</p></div>
@@ -380,38 +379,38 @@
   </div>
 
   <div class="opt">
-    <div class="oh"><span class="on">02</span><span data-l="en">redeem special deal from Higgsfield</span><span data-l="zh">领 Higgsfield 的特别优惠</span></div>
+    <div class="oh"><span class="on">02</span><span class="ot" data-l="en">redeem special deal from Higgsfield</span><span class="ot" data-l="zh">领 Higgsfield 的特别优惠</span></div>
     <a class="go" href="#" id="live" target="_blank" rel="noopener" style="margin-top:14px"><span data-l="en">open it</span><span data-l="zh">打开看看</span> <span>↗</span></a>
     <p class="fine" data-l="en">⭐ the $850 plan is $300/mo right now (billed yearly), with 20,000 extra credits a month</p><p class="fine" data-l="zh">⭐ $850 那档现在每月 $300(按年付),每月还多 20,000 credits</p>
   </div>
 
   <div class="opt">
-    <div class="oh"><span class="on">03</span><span data-l="en">full workflow breakdown</span><span data-l="zh">完整流程拆解</span></div>
-    <p class="ob" data-l="en">the same five parts as the video. everything in quotes is what i said out loud.</p><p class="ob" data-l="zh">和片子里一样分五段。引号里的是我当时说出口的话。</p>
+    <div class="oh"><span class="on">03</span><span class="ot" data-l="en">full workflow breakdown</span><span class="ot" data-l="zh">完整流程拆解</span></div>
+    <p class="ob" data-l="en">the same five parts as the video. the yellow lines are what i said out loud.</p><p class="ob" data-l="zh">和片子里一样分五段。黄字是我当时说出口的话。</p>
 
     <div class="stp" id="s1"><i>1</i><b data-l="en">setup</b><b data-l="zh">准备</b></div>
-    <p class="sd" data-l="en">open Skydive and keep your hands off the keyboard. i start with a folder for the project and my sketch.</p><p class="sd" data-l="zh">打开 Skydive,手离开键盘。我先建一个放项目的文件夹,再打开手稿。</p>
     <p class="said">"Create a new folder on my desktop. Name it My Studio."</p>
+    <p class="sd" data-l="en">open Skydive and keep your hands off the keyboard. i start with a folder for the project and my sketch.</p><p class="sd" data-l="zh">打开 Skydive,手离开键盘。我先建一个放项目的文件夹,再打开手稿。</p>
     <div class="res tall"><img src="sketch.jpg" alt="my sketch" loading="lazy"><span class="rt" data-l="en">my sketch</span><span class="rt" data-l="zh">我的手稿</span></div>
     <p class="sd" data-l="en"><a class="dlb" href="dl/sketch.jpg" download>download my sketch ↓</a></p><p class="sd" data-l="zh"><a class="dlb" href="dl/sketch.jpg" download>下载我的手稿 ↓</a></p>
 
     <div class="stp" id="s2"><i>2</i><b data-l="en">3d model</b><b data-l="zh">搭 3D 模型</b></div>
-    <p class="sd" data-l="en">drag the sketch into Claude, put Blender next to it, and let Claude write the script. Blender builds the room piece by piece.</p><p class="sd" data-l="zh">把手稿拖进 Claude,Blender 放在旁边,让 Claude 写脚本。Blender 会一块一块把房间搭出来。</p>
     <p class="said">"Ask Claude to write a script and build this in Blender. Show the step-by-step process."</p>
+    <p class="sd" data-l="en">drag the sketch into Claude, put Blender next to it, and let Claude write the script. Blender builds the room piece by piece.</p><p class="sd" data-l="zh">把手稿拖进 Claude,Blender 放在旁边,让 Claude 写脚本。Blender 会一块一块把房间搭出来。</p>
 
     <div class="stp" id="s3"><i>3</i><b data-l="en">connect mcp</b><b data-l="zh">连上 Higgsfield MCP</b></div>
+    <p class="said">"Go back to Claude and connect Higgsfield MCP."</p>
     <p class="sd" data-l="en">in Claude: Settings → Connectors → Add custom connector, paste the link below, then approve.</p><p class="sd" data-l="zh">在 Claude 里:Settings → Connectors → Add custom connector,贴下面这个链接,再点 approve。</p>
     <div class="box"><div class="bb"><span class="bn">connector link</span><button class="cp" data-c="mcp" data-ev="sd-copy-mcp"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="mcp">https://mcp.higgsfield.ai/mcp</pre></div>
-    <p class="said">"Go back to Claude and connect Higgsfield MCP."</p>
 
     <div class="stp" id="s4"><i>4</i><b data-l="en">render</b><b data-l="zh">渲染参考片</b></div>
-    <p class="sd" data-l="en">Claude flies a camera through the room in Blender and renders it. this is the reference for the next step.</p><p class="sd" data-l="zh">Claude 在 Blender 里让镜头在房间里走一圈,渲染出来。下一步就拿它当参考。</p>
     <p class="said">"Make a video in Blender touring the room, so we can use that as a reference video for the generation later."</p>
+    <p class="sd" data-l="en">Claude flies a camera through the room in Blender and renders it. this is the reference for the next step.</p><p class="sd" data-l="zh">Claude 在 Blender 里让镜头在房间里走一圈,渲染出来。下一步就拿它当参考。</p>
     <div class="res"><video data-src="render.mp4" poster="render.jpg" muted loop playsinline preload="none"></video><span class="rt" data-l="en">what Blender made</span><span class="rt" data-l="zh">Blender 渲出来的</span></div>
 
     <div class="stp" id="s5"><i>5</i><b data-l="en">generate</b><b data-l="zh">生成</b></div>
-    <p class="sd" data-l="en">Claude grabs a few stills from the render, sends them to <b>Muse Video 2</b> and writes the prompt. this is the prompt it wrote for mine. change the <mark class='sw'>yellow</mark> parts to your room, keep the camera words.</p><p class="sd" data-l="zh">Claude 从参考片里截几张图交给 <b>Muse Video 2</b>,prompt 也是它写的。下面是它给我这间写的。换掉<mark class='sw'>标黄的</mark>,写成你的房间,镜头那些词留着。</p>
     <p class="said">"Use Muse Video 2 and turn that into a cinematic video. Include both wide shots and close-ups."</p>
+    <p class="sd" data-l="en">Claude grabs a few stills from the render, sends them to <b>Muse Video 2</b> and writes the prompt. this is the prompt it wrote for mine. change the <mark class='sw'>yellow</mark> parts to your room, keep the camera words.</p><p class="sd" data-l="zh">Claude 从参考片里截几张图交给 <b>Muse Video 2</b>,prompt 也是它写的。下面是它给我这间写的。换掉<mark class='sw'>标黄的</mark>,写成你的房间,镜头那些词留着。</p>
     <div class="box"><div class="bb"><span class="bn">prompt · muse video 2 · 20s</span><button class="cp" data-c="p1" data-ev="sd-copy-muse"><span data-l="en">copy</span><span data-l="zh">复制</span></button></div><pre class="bt" id="p1" hidden>A slow, calm, photorealistic architectural film of one tropical-modernist dining room, 20 seconds, six unhurried shots joined by clean hard cuts.
 
 The reference images are 3D layout stills of this room from different angles. Use them only for the layout, architecture, furniture and materials. Do not imitate their flat computer-rendered look, pale colours, lighting or exact framings: film it as a real, lived-in space. Keep the room identical in every shot: concrete ceiling with fine panel joints; dark walnut vertical-board end wall under a strip of clerestory windows; full-height built-in walnut bookshelf on the right with books, small vases and sculptures; one long thick concrete table on a dark plinth; ten wooden dining chairs with tan leather seats and curved tan leather back bands; a straight row of four white opal globe pendants on thin black cords; a tall green palm in a round copper bowl; a charcoal ceramic vase of slender red flower sprays; stacks of art books; two abstract paintings; a jute rug on a pale concrete floor; and on the left a wide open sliding window wall under a timber beam, leading to a wooden deck with a grey lounge chair, a small lamp and a lush garden. No people.
